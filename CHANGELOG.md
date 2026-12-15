@@ -6,6 +6,13 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/), wersjonowanie 
 
 ---
 
+## [Unreleased]
+
+### Fixed
+- Import kopii 1–4 odrzuca brakujące sekcje i chroni lokalne szkice aktywnych
+  treningów. Potwierdzenie zastąpienia danych pokazuje się po wyborze pliku
+  i sprawdzeniu jego struktury, wraz z liczbą sesji, serii, pomiarów i planów.
+
 ## [1.25.2+44] — 2026-10-29
 
 ### Fixed

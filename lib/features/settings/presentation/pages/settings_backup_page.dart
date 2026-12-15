@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../../../app/theme.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/providers/database_provider.dart';
+import '../../../../core/services/backup_service.dart';
 import '../../../auth/providers/auth_providers.dart';
 import '../widgets/settings_section.dart';
 
@@ -83,11 +84,11 @@ class _SettingsBackupPageState extends ConsumerState<SettingsBackupPage> {
           content: Text('Eksport gotowy - wybierz gdzie zapisać.'),
         ),
       );
-    } catch (e) {
+    } catch (_) {
       if (!await operation.isAuthorized()) return;
       messenger.showSnackBar(
-        SnackBar(
-          content: Text('Eksport nie powiódł się: $e'),
+        const SnackBar(
+          content: Text('Eksport nie powiódł się. Spróbuj ponownie.'),
           backgroundColor: FitBirekColors.danger,
         ),
       );
@@ -96,6 +97,35 @@ class _SettingsBackupPageState extends ConsumerState<SettingsBackupPage> {
     }
   }
 
+  Future<bool?> _confirmImport(String summary) => showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      scrollable: true,
+      title: const Text('Uwaga: import zastąpi dane'),
+      content: Text(
+        '$summary\n\n'
+        'Import wczyta dane z pliku backupu i CAŁKOWICIE ZASTĄPI '
+        'wszystkie obecne dane w aplikacji (profil, historia treningów, '
+        'pomiary, rekordy, plany). Ta operacja jest nieodwracalna.\n\n'
+        'Apple Zdrowie pozostaje bez zmian: próbki z kopii nie są '
+        'odtwarzane, importów ani oczekujących usunięć nie kasujemy. '
+        'Na nowym urządzeniu importy pobierze synchronizacja bieżącego konta.\n\n'
+        'Kontynuować?',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('Anuluj'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          style: FilledButton.styleFrom(backgroundColor: FitBirekColors.danger),
+          child: const Text('Zastąp dane'),
+        ),
+      ],
+    ),
+  );
+
   Future<void> _handleImport() async {
     final operation = _beginOperation();
     final backupService = ref.read(backupServiceProvider);
@@ -103,40 +133,6 @@ class _SettingsBackupPageState extends ConsumerState<SettingsBackupPage> {
 
     try {
       if (!await operation.captureBinding()) return;
-      if (!mounted) return;
-      // Krok 1: ostrzeżenie - import ZASTĘPUJE wszystkie dane.
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          scrollable: true,
-          title: const Text('Uwaga: import zastąpi dane'),
-          content: const Text(
-            'Import wczyta dane z pliku backupu i CAŁKOWICIE ZASTĄPI '
-            'wszystkie obecne dane w aplikacji (profil, historia treningów, '
-            'pomiary, rekordy, plany). Ta operacja jest nieodwracalna.\n\n'
-            'Apple Zdrowie pozostaje bez zmian: próbki z kopii nie są '
-            'odtwarzane, importów ani oczekujących usunięć nie kasujemy. '
-            'Na nowym urządzeniu importy pobierze synchronizacja bieżącego konta.\n\n'
-            'Kontynuować?',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Anuluj'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              style: FilledButton.styleFrom(
-                backgroundColor: FitBirekColors.danger,
-              ),
-              child: const Text('Zastąp dane'),
-            ),
-          ],
-        ),
-      );
-
-      if (confirmed != true) return;
-      if (!await operation.isAuthorized()) return;
       setState(() => _isProcessing = true);
 
       // withData: true jest KRYTYCZNE na Web - tam nie ma dostępu do
@@ -165,6 +161,21 @@ class _SettingsBackupPageState extends ConsumerState<SettingsBackupPage> {
         return;
       }
 
+      final preview = BackupService.preview(bytes);
+      if (!preview.success) {
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text(preview.message),
+            backgroundColor: FitBirekColors.danger,
+          ),
+        );
+        return;
+      }
+      setState(() => _isProcessing = false);
+      if (await _confirmImport(preview.message) != true) return;
+      if (!await operation.isAuthorized()) return;
+      setState(() => _isProcessing = true);
+
       // Keep the service's atomic restore intact; an outer transaction rolls
       // it back if this page/account is invalidated while restore is awaiting.
       final importResult = await operation.db.transaction(() async {
@@ -186,11 +197,13 @@ class _SettingsBackupPageState extends ConsumerState<SettingsBackupPage> {
       );
     } on _BackupCancelled {
       // Deliberate rollback: never display a previous account's result.
-    } catch (e) {
+    } catch (_) {
       if (!await operation.isAuthorized()) return;
       messenger.showSnackBar(
-        SnackBar(
-          content: Text('Import nie powiódł się: $e'),
+        const SnackBar(
+          content: Text(
+            'Import nie powiódł się. Sprawdź plik i spróbuj ponownie.',
+          ),
           backgroundColor: FitBirekColors.danger,
         ),
       );
@@ -216,7 +229,7 @@ class _SettingsBackupPageState extends ConsumerState<SettingsBackupPage> {
                         leading: const Icon(Icons.upload_file_outlined),
                         title: const Text('Eksport danych (JSON)'),
                         subtitle: const Text(
-                          'Zapisz kopię zapasową wszystkich danych',
+                          'Zapisz dane i historię bez lokalnych szkiców treningów',
                         ),
                         enabled: !_isProcessing,
                         onTap: _isProcessing ? null : _handleExport,

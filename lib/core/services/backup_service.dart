@@ -16,6 +16,10 @@ import '../../features/planner/domain/structured_plan.dart';
 import '../../features/schedule/domain/training_program.dart';
 import '../../features/schedule/domain/weekly_schedule.dart';
 
+class _ActiveDraft implements Exception {
+  const _ActiveDraft();
+}
+
 /// Wynik operacji importu - do wyświetlenia użytkownikowi.
 class ImportResult {
   final bool success;
@@ -229,59 +233,95 @@ class BackupService {
   // IMPORT
   // ---------------------------------------------------------------------
 
-  /// Importuje bazę danych z bajtów JSON. Strategia: "zastąp wszystko" -
-  /// zastępuje widoczne dane, zachowując tombstone'y sesji potrzebne do sync,
-  /// i wgrywa dane z pliku w jednej transakcji
-  /// (jeśli coś pójdzie źle w połowie, baza wraca do stanu przed importem -
-  /// nigdy nie zostaje w połowie zaimportowanym, uszkodzonym stanie).
-  Future<ImportResult> importFromBytes(Uint8List bytes) async {
+  static ({int version, Map<String, dynamic> data}) _parse(Uint8List bytes) {
     Map<String, dynamic> payload;
     try {
       final jsonString = utf8.decode(bytes);
       payload = jsonDecode(jsonString) as Map<String, dynamic>;
-    } catch (e) {
-      return ImportResult(
-        success: false,
-        message:
-            'Nieprawidłowy plik - to nie jest poprawny plik backupu '
-            'FitBirek (błąd parsowania JSON).',
-      );
+    } catch (_) {
+      throw const FormatException('Nieprawidłowy plik kopii FitBirek (JSON).');
     }
 
     final schemaVersion = payload['schemaVersion'];
     if (schemaVersion is! int || schemaVersion < 1) {
-      return const ImportResult(
-        success: false,
-        message:
-            'Nieprawidłowy plik - brak informacji o wersji schematu. '
-            'To nie jest plik wygenerowany przez FitBirek.',
-      );
+      throw const FormatException('Nieprawidłowy plik - brak wersji kopii.');
     }
     if (schemaVersion > currentSchemaVersion) {
-      return ImportResult(
-        success: false,
-        message:
-            'Ten plik backupu pochodzi z nowszej wersji aplikacji '
-            '(schemaVersion: $schemaVersion, ta aplikacja obsługuje do '
-            '$currentSchemaVersion). Zaktualizuj aplikację przed importem.',
+      throw const FormatException(
+        'Kopia pochodzi z nowszej wersji aplikacji. Zaktualizuj aplikację przed importem.',
       );
     }
 
-    final data = payload['data'] as Map<String, dynamic>?;
-    if (data == null) {
-      return const ImportResult(
-        success: false,
-        message: 'Nieprawidłowy plik - brak sekcji danych.',
+    final data = payload['data'];
+    const invalid = FormatException(
+      'Nieprawidłowy plik - kopia jest niekompletna lub uszkodzona. Dane pozostały bez zmian.',
+    );
+    if (data is! Map<String, dynamic>) throw invalid;
+    bool rows(Object? value) =>
+        value is List && value.every((row) => row is Map<String, dynamic>);
+    for (final section in [
+      'userProfiles', 'exercises', 'workoutSessions', 'setsLog',
+      'moodEntries', 'measurements', 'fitnessTestResults',
+      'personalRecords', 'workoutPlans',
+      if (schemaVersion >= 2) 'exerciseFavorites',
+      // Early v2 exports predate the informational Apple Health archive.
+      if (schemaVersion >= 3) 'healthSamples',
+    ]) {
+      if (!rows(data[section])) throw invalid;
+    }
+    if (schemaVersion == 4) {
+      final recovery = data['syncRecovery'];
+      if (recovery is! Map ||
+          !rows(recovery['deferredRecords']) ||
+          !rows(recovery['outbox'])) {
+        throw invalid;
+      }
+    }
+    return (version: schemaVersion, data: data);
+  }
+
+  /// Structural preview only. Record decoding and link checks remain atomic.
+  static ImportResult preview(Uint8List bytes) {
+    try {
+      final archive = _parse(bytes);
+      int count(String key) => (archive.data[key] as List).length;
+      return ImportResult(
+        success: true,
+        message:
+            'Format kopii: ${archive.version}. Wiersze w pliku: '
+            'sesje: ${count('workoutSessions')}, serie: ${count('setsLog')}, '
+            'pomiary: ${count('measurements')}, plany: ${count('workoutPlans')}.',
       );
+    } on FormatException catch (e) {
+      return ImportResult(success: false, message: e.message);
+    }
+  }
+
+  Future<ImportResult> importFromBytes(Uint8List bytes) async {
+    late final int schemaVersion;
+    late final Map<String, dynamic> data;
+    try {
+      final archive = _parse(bytes);
+      schemaVersion = archive.version;
+      data = archive.data;
+    } on FormatException catch (e) {
+      return ImportResult(success: false, message: e.message);
     }
 
     final counts = <String, int>{};
-    final favoritesToRestore = schemaVersion == 1
-        ? _legacyFavorites(data['exercises'])
-        : data['exerciseFavorites'];
-
     try {
+      final favoritesToRestore = schemaVersion == 1
+          ? _legacyFavorites(data['exercises'])
+          : data['exerciseFavorites'];
       await db.transaction(() async {
+        final draft = await db
+            .customSelect(
+              'SELECT 1 FROM workout_drafts d JOIN workout_sessions s '
+              'ON s.sync_id = d.session_sync_id WHERE s.data_koniec IS NULL '
+              'AND s.deleted_at_utc IS NULL LIMIT 1',
+            )
+            .getSingleOrNull();
+        if (draft != null) throw const _ActiveDraft();
         // A replace-style restore cannot safely delete quarantined source data.
         // Export remains lossless; refusal retains raw rows and pending outcomes.
         await _requireReadableCurrentExtensions();
@@ -427,12 +467,17 @@ class BackupService {
           }
         }
       });
-    } catch (e) {
-      return ImportResult(
+    } on _ActiveDraft {
+      return const ImportResult(
         success: false,
         message:
-            'Import nie powiódł się, baza danych pozostała '
-            'niezmieniona (transakcja wycofana). Błąd: $e',
+            'Masz aktywny szkic treningu. Zakończ trening przed przywróceniem kopii.',
+      );
+    } catch (_) {
+      return const ImportResult(
+        success: false,
+        message:
+            'Import nie powiódł się. Sprawdź spójność kopii. Dane pozostały bez zmian.',
       );
     }
 
@@ -448,7 +493,7 @@ class BackupService {
     );
   }
 
-  // --- Helpery restore per-tabela (bezpieczne na null/brak sekcji) -------
+  // --- Odtwarzanie poszczególnych tabel -------
 
   Map<String, dynamic> _withoutSyncMetadata(dynamic row) {
     final json = Map<String, dynamic>.from(row.toJson() as Map);

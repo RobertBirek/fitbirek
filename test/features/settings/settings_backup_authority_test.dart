@@ -105,7 +105,7 @@ class _Share extends SharePlatform {
   }
 }
 
-class _Picker extends FilePicker {
+class BackupTestPicker extends FilePicker {
   final result = Completer<FilePickerResult?>();
   @override
   Future<FilePickerResult?> pickFiles({
@@ -263,11 +263,10 @@ void main() {
     'delayed import picker then back and logout cannot invoke destructive import',
     (tester) async {
       final f = await mount(tester);
-      final picker = _Picker();
+      final bytes = await BackupService(f.backup.db).exportToBytes();
+      final picker = BackupTestPicker();
       FilePicker.platform = picker;
       await tester.tap(find.text('Import danych (JSON)'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Zastąp dane'));
       await tester.pump();
       await tester.pageBack();
       await tester.pumpAndSettle();
@@ -277,14 +276,11 @@ void main() {
       await tester.pumpAndSettle();
       picker.result.complete(
         FilePickerResult([
-          PlatformFile(
-            name: 'backup.json',
-            size: 2,
-            bytes: Uint8List.fromList([123, 125]),
-          ),
+          PlatformFile(name: 'backup.json', size: bytes.length, bytes: bytes),
         ]),
       );
       await tester.pumpAndSettle();
+      expect(find.text('Zastąp dane'), findsNothing);
       expect(f.backup.imports, 0);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
@@ -296,11 +292,10 @@ void main() {
     'import picker A-B-A never applies the previous account selection',
     (tester) async {
       final f = await mount(tester);
-      final picker = _Picker();
+      final bytes = await BackupService(f.backup.db).exportToBytes();
+      final picker = BackupTestPicker();
       FilePicker.platform = picker;
       await tester.tap(find.text('Import danych (JSON)'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Zastąp dane'));
       await tester.pump();
       await tester.runAsync(() async {
         f.api.account = 'other-account';
@@ -314,14 +309,11 @@ void main() {
       });
       picker.result.complete(
         FilePickerResult([
-          PlatformFile(
-            name: 'backup.json',
-            size: 2,
-            bytes: Uint8List.fromList([123, 125]),
-          ),
+          PlatformFile(name: 'backup.json', size: bytes.length, bytes: bytes),
         ]),
       );
       await tester.pumpAndSettle();
+      expect(find.text('Zastąp dane'), findsNothing);
       expect(f.backup.imports, 0);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
@@ -380,18 +372,20 @@ void main() {
               ),
             );
         final before = await db.select(db.userProfiles).get();
-        final picker = _Picker();
+        final picker = BackupTestPicker();
         FilePicker.platform = picker;
         f.backup.importGate = Completer<void>();
         await tester.tap(find.text('Import danych (JSON)'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Zastąp dane'));
         await tester.pump();
         picker.result.complete(
           FilePickerResult([
             PlatformFile(name: 'backup.json', size: bytes.length, bytes: bytes),
           ]),
         );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('sesje: 0'), findsOneWidget);
+        expect(f.backup.imports, 0);
+        await tester.tap(find.text('Zastąp dane'));
         for (
           var frame = 0;
           frame < 50 && !f.backup.importRestored.isCompleted;

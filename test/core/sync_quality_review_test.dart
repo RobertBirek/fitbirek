@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
+import '../support/legacy_backup.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -179,9 +179,7 @@ void main() {
         ).savePlan(nazwa: 'Plan', cwiczeniaIds: [], cel: 'mix');
         final original = (await db.syncDao.pendingOperations()).single;
         await sync.synchronize();
-        final empty = Uint8List.fromList(
-          utf8.encode(jsonEncode({'schemaVersion': 2, 'data': {}})),
-        );
+        final empty = emptyLegacyBackup(2);
         expect((await BackupService(db).importFromBytes(empty)).success, true);
         expect(await db.select(db.workoutPlans).get(), isEmpty);
         final deletion = (await db.syncDao.pendingOperations()).single;

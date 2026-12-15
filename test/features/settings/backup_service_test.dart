@@ -80,6 +80,60 @@ void main() {
     },
   );
 
+  for (var version = 1; version <= 4; version++) {
+    test(
+      'incomplete v$version cannot erase sessions or queue deletes',
+      () async {
+        await seedSyncStateAndOutbox(db);
+        await db
+            .into(db.workoutSessions)
+            .insert(WorkoutSessionsCompanion.insert(dataStart: DateTime(2026)));
+        final sessions = await db.select(db.workoutSessions).get();
+        final queue = await db.select(db.syncOutbox).get();
+        final archive = jsonDecode(utf8.decode(await service.exportToBytes()));
+        archive['schemaVersion'] = version;
+        archive['data'].remove('workoutSessions');
+        final result = await service.importFromBytes(
+          Uint8List.fromList(utf8.encode(jsonEncode(archive))),
+        );
+        expect(result.success, isFalse);
+        expect(await db.select(db.workoutSessions).get(), sessions);
+        expect(await db.select(db.syncOutbox).get(), queue);
+      },
+    );
+  }
+
+  test('active draft blocks restore even after file selection', () async {
+    final bytes = await service.exportToBytes();
+    await db
+        .into(db.workoutSessions)
+        .insert(WorkoutSessionsCompanion.insert(dataStart: DateTime(2026)));
+    final session = await db.select(db.workoutSessions).getSingle();
+    await db
+        .into(db.workoutDrafts)
+        .insert(
+          WorkoutDraftsCompanion.insert(
+            accountId: 'owner',
+            sessionSyncId: session.syncId,
+            payloadJson: '{}',
+          ),
+        );
+    final result = await service.importFromBytes(bytes);
+    expect(result.success, isFalse);
+    expect(result.message, contains('szkic'));
+    expect(await db.select(db.workoutSessions).getSingle(), session);
+    expect((await db.select(db.workoutDrafts).getSingle()).payloadJson, '{}');
+    expect(await db.select(db.syncOutbox).get(), isEmpty);
+  });
+
+  test('invalid data type returns a safe failure', () async {
+    final result = await service.importFromBytes(
+      Uint8List.fromList(utf8.encode('{"schemaVersion":4,"data":"private"}')),
+    );
+    expect(result.success, isFalse);
+    expect(result.message, isNot(contains('private')));
+  });
+
   test('schema-v1 backup restores with fresh sync metadata', () async {
     final bytes = Uint8List.fromList(
       utf8.encode(
@@ -331,19 +385,17 @@ void main() {
 
       // JSON poprawny strukturalnie (przechodzi walidację schemaVersion), ale
       // z zepsutym typem danych w środku - musi wywalić się w transakcji.
-      const corruptButValidJson = '''
-    {
-      "schemaVersion": 1,
-      "data": {
-        "userProfiles": [{"nieistniejące_pole": "wartość"}]
-      }
-    }
-    ''';
+      final archive = jsonDecode(utf8.decode(await service.exportToBytes()));
+      archive['data']['userProfiles'] = [
+        {'nieistniejące_pole': 'wartość'},
+      ];
       final result = await service.importFromBytes(
-        Uint8List.fromList(corruptButValidJson.codeUnits),
+        Uint8List.fromList(utf8.encode(jsonEncode(archive))),
       );
 
       expect(result.success, isFalse);
+      expect(result.message, contains('Import nie powiódł się'));
+      expect(result.message, isNot(contains('wartość')));
 
       // Profil wstawiony PRZED próbą importu powinien przetrwać (rollback).
       final profiles = await db.select(db.userProfiles).get();

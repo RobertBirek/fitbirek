@@ -1,3 +1,5 @@
+import 'package:file_picker/file_picker.dart';
+import 'package:fitbirek_training/core/services/backup_service.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -25,6 +27,7 @@ import 'settings_backup_authority_test.dart'
     show
         BackupTestAuthRepository,
         BackupTestExercises,
+        BackupTestPicker,
         BackupTestSync,
         initializeBackupTestAuth;
 import '../schedule/schedule_router_start_test.dart' show LocalNotifications;
@@ -288,6 +291,14 @@ void main() {
       );
       final db = container.read(appDatabaseProvider);
       final before = await db.syncDao.pendingOperations();
+      final bytes = await BackupService(db).exportToBytes();
+      final picker = BackupTestPicker();
+      FilePicker.platform = picker;
+      picker.result.complete(
+        FilePickerResult([
+          PlatformFile(name: 'backup.json', size: bytes.length, bytes: bytes),
+        ]),
+      );
       await tester.ensureVisible(find.text('Import danych (JSON)'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Import danych (JSON)'));

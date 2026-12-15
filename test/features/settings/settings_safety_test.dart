@@ -117,14 +117,8 @@ void main() {
       final profiles = await db.select(db.userProfiles).get();
       final queue = await db.syncDao.pendingOperations();
       await tester.tap(find.text('Import danych (JSON)'));
-      await tester.pumpAndSettle();
-      expect(
-        picker.calls,
-        0,
-        reason: 'picker only after destructive confirmation',
-      );
-      await tester.tap(find.text('Zastąp dane'));
       await tester.pump();
+      expect(find.text('Zastąp dane'), findsNothing);
       expect(picker.calls, 1);
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       for (final title in ['Eksport danych (JSON)', 'Import danych (JSON)']) {
@@ -168,6 +162,7 @@ void main() {
       }
       if (outcome == 'picker error') {
         expect(find.textContaining('Import nie powiódł się'), findsOneWidget);
+        expect(find.textContaining('picker unavailable'), findsNothing);
       }
       expect(await db.select(db.userProfiles).get(), profiles);
       expect(await db.syncDao.pendingOperations(), queue);

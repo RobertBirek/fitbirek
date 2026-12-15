@@ -16,6 +16,14 @@ Starszy klient musi odrzucić backup4, a nie odtworzyć go stratnie. Nie obniża
 wersji w pliku, nie usuwaj nieznanych pól i nie naprawiaj SQLite ręcznie.
 Backup aplikacji nie jest produkcyjnym dumpem PostgreSQL/Restic z `DEPLOY.md`.
 
+Przed potwierdzeniem importu klient sprawdza strukturę i pokazuje liczby
+wierszy z pliku (w tym archiwalnych). Wymagane są wszystkie podstawowe listy
+formatu 1, od formatu 2 także `exerciseFavorites`, od 3 `healthSamples`,
+od 4 `syncRecovery` z listami `deferredRecords` i `outbox`. Brak sekcji
+nie oznacza pustej listy. Kontrola rekordów i powiązań w transakcji może
+jeszcze odrzucić import. Szkic aktywnej, nieusuniętej sesji blokuje
+zastąpienie danych; lokalnych szkiców nie ma w eksporcie.
+
 Eksport zachowuje nullable role serii, structure/guidance v1/v2 oraz raw
 niedostępnych rozszerzeń, kolekcje profilu, tombstone'y i granice programów.
 Restore nadaje nowe UUID planów/sesji/serii i remapuje linki guidance;

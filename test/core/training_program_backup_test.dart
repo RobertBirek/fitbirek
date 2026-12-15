@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../support/legacy_backup.dart';
 import 'package:drift/drift.dart' show Value, Uint8List, driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -415,9 +416,9 @@ void main() {
       await seedProgramBackup(db);
       final before =
           (await db.userProfileDao.watchProfileOnce())!.trainingProgramsJson;
-      final result = await BackupService(db).importFromBytes(
-        Uint8List.fromList(utf8.encode('{"schemaVersion":1,"data":{}}')),
-      );
+      final result = await BackupService(
+        db,
+      ).importFromBytes(emptyLegacyBackup(1));
       expect(result.success, isTrue, reason: result.message);
       expect(
         (await db.userProfileDao.watchProfileOnce())!.trainingProgramsJson,
@@ -581,9 +582,9 @@ void main() {
         )['data']['workoutSessions'].single['guidanceJson'],
         raw,
       );
-      final result = await BackupService(db).importFromBytes(
-        Uint8List.fromList(utf8.encode('{"schemaVersion":1,"data":{}}')),
-      );
+      final result = await BackupService(
+        db,
+      ).importFromBytes(emptyLegacyBackup(1));
       expect(result.success, isFalse);
       expect((await db.workoutDao.getSession(session))!.guidanceJson, raw);
     },

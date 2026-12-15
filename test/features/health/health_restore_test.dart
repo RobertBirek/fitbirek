@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import '../../support/legacy_backup.dart';
 import 'package:drift/native.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
@@ -32,9 +32,9 @@ void main() {
       await HealthRepository(db).deleteSample(deleted);
       await db.customStatement('UPDATE sync_outbox SET attempted = 1');
       final before = (await db.syncDao.pendingOperations()).single.toJson();
-      final result = await BackupService(db).importFromBytes(
-        Uint8List.fromList(utf8.encode('{"schemaVersion":1,"data":{}}')),
-      );
+      final result = await BackupService(
+        db,
+      ).importFromBytes(emptyLegacyBackup(1));
       expect(result.success, isTrue);
       expect((await db.syncDao.pendingOperations()).single.toJson(), before);
       final rows = await db.select(db.healthSamples).get();

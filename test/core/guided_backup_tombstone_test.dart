@@ -262,10 +262,7 @@ void main() {
             Uint8List.fromList(utf8.encode(jsonEncode(archive))),
           );
           expect(result.success, isFalse);
-          expect(
-            result.message,
-            contains('Missing archived guidance set UUID'),
-          );
+          expect(result.message, contains('Dane pozostały bez zmian'));
           expect(await fresh.select(fresh.workoutSessions).get(), isEmpty);
           expect(await fresh.select(fresh.setsLog).get(), isEmpty);
           expect(await fresh.select(fresh.syncOutbox).get(), isEmpty);

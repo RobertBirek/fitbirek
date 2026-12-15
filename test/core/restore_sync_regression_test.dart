@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import '../support/legacy_backup.dart';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -27,9 +27,7 @@ void main() {
       // The parent was pulled earlier; another device added a set we have not
       // pulled yet. Restore deletes the parent, but the backend has no cascade.
       await db.customStatement('UPDATE sync_state SET full_cursor = 1');
-      final empty = Uint8List.fromList(
-        utf8.encode(jsonEncode({'schemaVersion': 2, 'data': {}})),
-      );
+      final empty = emptyLegacyBackup(2);
       expect((await BackupService(db).importFromBytes(empty)).success, isTrue);
       final child = {
         'entityType': 'workoutSet',

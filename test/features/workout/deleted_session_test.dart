@@ -1,6 +1,5 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
+import '../../support/legacy_backup.dart';
 
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,9 +15,7 @@ import '../../core/sync_service_test.dart' show FakeSyncApi;
 import '../../core/deferred_sync_test.dart' show remote, uncertain, accepted;
 
 Future<void> restoreEmpty(AppDatabase db) async {
-  final bytes = Uint8List.fromList(
-    utf8.encode(jsonEncode({'schemaVersion': 2, 'data': {}})),
-  );
+  final bytes = emptyLegacyBackup(2);
   expect((await BackupService(db).importFromBytes(bytes)).success, isTrue);
 }
 
@@ -238,69 +235,85 @@ void main() {
     );
   }
 
-  for (final restored in [true, false]) {
-    test(
-      'active provider clears when ${restored ? "restore" : "pull"} deletes its session',
-      () async {
-        final db = AppDatabase.forTesting(NativeDatabase.memory());
-        final container = ProviderContainer(
-          overrides: [appDatabaseProvider.overrideWithValue(db)],
-        );
-        final api = FakeSyncApi();
-        final sync = SyncService(db, api);
-        addTearDown(() async {
-          container.dispose();
-          sync.dispose();
-          await db.close();
-        });
+  for (final scenario in [
+    'restore with draft',
+    'restore without draft',
+    'pull',
+  ]) {
+    test('active provider follows session deletion policy: $scenario', () async {
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      final container = ProviderContainer(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+      );
+      final api = FakeSyncApi();
+      final sync = SyncService(db, api);
+      addTearDown(() async {
+        container.dispose();
+        sync.dispose();
+        await db.close();
+      });
+      // Starting before binding creates a session without an owner checkpoint.
+      if (scenario != 'restore without draft') {
         await sync.bindAccount('account');
-        final notifier = container.read(activeWorkoutProvider.notifier);
-        await notifier.startSession();
-        final id = container.read(activeWorkoutProvider).sessionId!;
-        final op = (await db.syncDao.pendingOperations()).single;
+      }
+      final notifier = container.read(activeWorkoutProvider.notifier);
+      await notifier.startSession();
+      if (scenario == 'restore without draft') {
+        await sync.bindAccount('account');
+      }
+      final id = container.read(activeWorkoutProvider).sessionId!;
+      final op = (await db.syncDao.pendingOperations()).single;
+      await sync.synchronize();
+      final reset = Completer<void>();
+      final subscription = container.listen(activeWorkoutProvider, (_, next) {
+        if (!next.isActive && !reset.isCompleted) reset.complete();
+      });
+      addTearDown(subscription.close);
+      if (scenario == 'restore with draft') {
+        final draft = await db.select(db.workoutDrafts).getSingle();
+        final result = await BackupService(
+          db,
+        ).importFromBytes(emptyLegacyBackup(2));
+        expect(result.success, isFalse);
+        expect(result.message, contains('szkic'));
+        expect(await db.select(db.workoutDrafts).getSingle(), draft);
+        expect(container.read(activeWorkoutProvider).sessionId, id);
+        expect((await db.workoutDao.getSession(id))!.deletedAtUtc, isNull);
+        return;
+      } else if (scenario == 'restore without draft') {
+        await restoreEmpty(db);
+      } else {
+        api.page = {
+          'cursor': 1,
+          'changes': [
+            {
+              'entityType': 'workoutSession',
+              'entityId': op.entityId,
+              'version': 2,
+              'payload': op.payload,
+              'updatedAt': '2026-09-10T00:00:00Z',
+              'deletedAt': '2026-09-10T00:00:00Z',
+            },
+          ],
+        };
         await sync.synchronize();
-        final reset = Completer<void>();
-        final subscription = container.listen(activeWorkoutProvider, (_, next) {
-          if (!next.isActive && !reset.isCompleted) reset.complete();
-        });
-        addTearDown(subscription.close);
-        if (restored) {
-          await restoreEmpty(db);
-        } else {
-          api.page = {
-            'cursor': 1,
-            'changes': [
-              {
-                'entityType': 'workoutSession',
-                'entityId': op.entityId,
-                'version': 2,
-                'payload': op.payload,
-                'updatedAt': '2026-09-10T00:00:00Z',
-                'deletedAt': '2026-09-10T00:00:00Z',
-              },
-            ],
-          };
-          await sync.synchronize();
-        }
-        await reset.future.timeout(const Duration(seconds: 2));
-        expect(container.read(activeWorkoutProvider).sessionId, isNull);
-        expect(container.read(activeWorkoutProvider).loggedSets, isEmpty);
-        final queueBefore = (await db.syncDao.pendingOperations())
-            .map((o) => o.toJson())
-            .toList();
-        await notifier.finishSession();
-        expect((await db.workoutDao.getSession(id))!.dataKoniec, isNull);
-        expect((await db.workoutDao.getSession(id))!.deletedAtUtc, isNotNull);
-        expect(
-          (await db.syncDao.pendingOperations())
-              .map((o) => o.toJson())
-              .toList(),
-          queueBefore,
-        );
-        await notifier.startSession();
-        expect(container.read(activeWorkoutProvider).isActive, isTrue);
-        expect(container.read(activeWorkoutProvider).sessionId, isNot(id));
-      },
-    );
+      }
+      await reset.future.timeout(const Duration(seconds: 2));
+      expect(container.read(activeWorkoutProvider).sessionId, isNull);
+      expect(container.read(activeWorkoutProvider).loggedSets, isEmpty);
+      final queueBefore = (await db.syncDao.pendingOperations())
+          .map((o) => o.toJson())
+          .toList();
+      await notifier.finishSession();
+      expect((await db.workoutDao.getSession(id))!.dataKoniec, isNull);
+      expect((await db.workoutDao.getSession(id))!.deletedAtUtc, isNotNull);
+      expect(
+        (await db.syncDao.pendingOperations()).map((o) => o.toJson()).toList(),
+        queueBefore,
+      );
+      await notifier.startSession();
+      expect(container.read(activeWorkoutProvider).isActive, isTrue);
+      expect(container.read(activeWorkoutProvider).sessionId, isNot(id));
+    });
   }
 }
