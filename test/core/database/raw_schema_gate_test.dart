@@ -52,7 +52,7 @@ final _rawOperations = <String, FutureOr<Object?> Function(QueryExecutor)>{
 class _FutureClient extends AppDatabase {
   _FutureClient(super.e) : super.forTesting();
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 }
 
 class _NestedUser implements QueryExecutorUser {
@@ -69,7 +69,7 @@ class _NestedUser implements QueryExecutorUser {
 }
 
 void main() {
-  for (final version in [12, 16]) {
+  for (final version in [12, 17]) {
     for (final operation in _rawOperations.entries) {
       test(
         'RPC$version rejected but not closed: raw ${operation.key} must refuse',
@@ -110,9 +110,9 @@ void main() {
 
   for (final remote in [false, true]) {
     test(
-      'unopened future16 refuses all raw APIs without downgrade, remote=$remote',
+      'unopened future17 refuses all raw APIs without downgrade, remote=$remote',
       () async {
-        final raw = sqlite.sqlite3.openInMemory()..userVersion = 16;
+        final raw = sqlite.sqlite3.openInMemory()..userVersion = 17;
         final native = NativeDatabase.opened(
           raw,
           closeUnderlyingOnClose: false,
@@ -140,7 +140,7 @@ void main() {
             reason: operation.key,
           );
         }
-        expect(raw.userVersion, 16);
+        expect(raw.userVersion, 17);
         expect(
           raw.select("SELECT name FROM sqlite_master WHERE type = 'table'"),
           isEmpty,
@@ -176,7 +176,7 @@ void main() {
       }
       release.complete();
       await opening;
-      expect(raw.userVersion, 15);
+      expect(raw.userVersion, 16);
       expect(raw.select('SELECT * FROM scoped_migration_probe'), isEmpty);
       // Legitimate raw access and transactions still work after successful open.
       final transaction = db.executor.beginTransaction();

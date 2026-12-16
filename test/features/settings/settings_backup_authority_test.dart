@@ -218,16 +218,12 @@ void main() {
       final binding = (await f.backup.db.syncDao.readState())!.deviceId;
       await tester.tap(find.text('Eksport danych (JSON)'));
       await tester.pump();
-      await tester.runAsync(() async {
-        f.api.account = 'other-account';
-        await f.container
-            .read(authStateProvider.notifier)
-            .login('b', 'password');
-        f.api.account = 'account';
-        await f.container
-            .read(authStateProvider.notifier)
-            .login('a', 'password');
-      });
+      // Drift stream callbacks and login must run in the same widget clock.
+      f.api.account = 'other-account';
+      await f.container.read(authStateProvider.notifier).login('b', 'password');
+      expect(authority.state?.accountId, 'other-account');
+      f.api.account = 'account';
+      await f.container.read(authStateProvider.notifier).login('a', 'password');
       await tester.pump();
       expect(tester.element(find.byType(SettingsBackupPage)), same(page));
       expect(authority.epoch, greaterThan(epoch));
@@ -297,16 +293,12 @@ void main() {
       FilePicker.platform = picker;
       await tester.tap(find.text('Import danych (JSON)'));
       await tester.pump();
-      await tester.runAsync(() async {
-        f.api.account = 'other-account';
-        await f.container
-            .read(authStateProvider.notifier)
-            .login('b', 'password');
-        f.api.account = 'account';
-        await f.container
-            .read(authStateProvider.notifier)
-            .login('a', 'password');
-      });
+      f.api.account = 'other-account';
+      await f.container.read(authStateProvider.notifier).login('b', 'password');
+      expect(f.container.read(authStateProvider).accountId, 'other-account');
+      f.api.account = 'account';
+      await f.container.read(authStateProvider.notifier).login('a', 'password');
+      expect(f.container.read(authStateProvider).accountId, 'account');
       picker.result.complete(
         FilePickerResult([
           PlatformFile(name: 'backup.json', size: bytes.length, bytes: bytes),
@@ -361,6 +353,16 @@ void main() {
         final db = f.backup.db;
         final bytes = await BackupService(db).exportToBytes();
         await db
+            .into(db.syncDeferredRecords)
+            .insert(
+              SyncDeferredRecordsCompanion.insert(
+                entityType: '_backupRecoveryArchive',
+                entityId: 'original',
+                version: 1,
+                recordJson: '{}',
+              ),
+            );
+        await db
             .into(db.userProfiles)
             .insert(
               UserProfilesCompanion.insert(
@@ -384,6 +386,8 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.textContaining('sesje: 0'), findsOneWidget);
+        expect(find.textContaining('Na urządzeniu:'), findsOneWidget);
+        expect(find.textContaining('kopia bezpieczeństwa'), findsOneWidget);
         expect(f.backup.imports, 0);
         await tester.tap(find.text('Zastąp dane'));
         for (
@@ -408,6 +412,25 @@ void main() {
           find.textContaining('Import zakończony'),
           cancel ? findsNothing : findsOneWidget,
         );
+        expect(
+          await db.select(db.restoreSnapshots).get(),
+          cancel ? isEmpty : hasLength(1),
+        );
+        if (!cancel) {
+          f.backup.importGate = null;
+          await tester.ensureVisible(find.text('Przywróć stan sprzed importu'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Przywróć stan sprzed importu'));
+          await tester.pumpAndSettle();
+          expect(find.text('Zastąp dane'), findsOneWidget);
+          await tester.tap(find.text('Zastąp dane'));
+          await tester.pumpAndSettle();
+          expect((await db.select(db.userProfiles).getSingle()).wiek, 40);
+          expect(
+            (await db.select(db.syncDeferredRecords).getSingle()).entityId,
+            'original',
+          );
+        }
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
         await tester.pumpAndSettle();

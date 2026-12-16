@@ -36,7 +36,7 @@ void main() {
         (await db.customSelect('SELECT * FROM sync_outbox').getSingle()).data,
         before,
       );
-      expect(db.schemaVersion, 15);
+      expect(db.schemaVersion, 16);
     },
   );
 }

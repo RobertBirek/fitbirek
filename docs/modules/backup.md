@@ -17,12 +17,22 @@ wersji w pliku, nie usuwaj nieznanych pól i nie naprawiaj SQLite ręcznie.
 Backup aplikacji nie jest produkcyjnym dumpem PostgreSQL/Restic z `DEPLOY.md`.
 
 Przed potwierdzeniem importu klient sprawdza strukturę i pokazuje liczby
-wierszy z pliku (w tym archiwalnych). Wymagane są wszystkie podstawowe listy
+aktywnych wierszy z pliku i urządzenia (bez archiwalnych). Wymagane są wszystkie podstawowe listy
 formatu 1, od formatu 2 także `exerciseFavorites`, od 3 `healthSamples`,
 od 4 `syncRecovery` z listami `deferredRecords` i `outbox`. Brak sekcji
 nie oznacza pustej listy. Kontrola rekordów i powiązań w transakcji może
 jeszcze odrzucić import. Szkic aktywnej, nieusuniętej sesji blokuje
 zastąpienie danych; lokalnych szkiców nie ma w eksporcie.
+
+Drift 16: `restore_snapshots` przechowuje jedną lokalną kopię formatu 4 na
+konto. Przy odblokowanym powiązaniu jest zapisywana w tej samej transakcji
+co import. Brak miejsca, odwołanie uprawnień lub błąd importu wycofuje obie
+zmiany. Nie trafia do kolejnych eksportów, outboxa ani na serwer. Przywracanie
+z punktu wymaga potwierdzenia, sprawdza aktualność bajtów i zamienia punkt
+na stan sprzed tej operacji. Nie zagnieżdża ponownie archiwów `syncRecovery`
+z tego samego urządzenia. Po usunięciu danych strony kopia lokalna znika.
+Nie jest to cofnięcie historii synchronizacji: obowiązuje zwykłe mapowanie
+identyfikatorów i reguły programów, Apple Zdrowie i kwarantanny.
 
 Eksport zachowuje nullable role serii, structure/guidance v1/v2 oraz raw
 niedostępnych rozszerzeń, kolekcje profilu, tombstone'y i granice programów.

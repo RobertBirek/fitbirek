@@ -5,8 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/constants.dart';
 import '../../../../app/app_version.g.dart';
 import '../../../../app/theme.dart';
-import '../../../../core/providers/database_provider.dart';
-import '../../../../core/sync/sync_status_tile.dart';
+import '../widgets/sync_center.dart';
 import '../../../auth/providers/auth_providers.dart';
 import '../../../offline/presentation/offline_page.dart';
 import '../../providers/settings_provider.dart';
@@ -19,7 +18,6 @@ class SettingsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
-    final db = ref.watch(appDatabaseProvider);
     void logout() => ref.read(authStateProvider.notifier).logout();
     SettingsLink link(
       String title,
@@ -105,23 +103,7 @@ class SettingsPage extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SettingsSection(
-              children: [
-                StreamBuilder(
-                  stream: db.select(db.syncOutbox).watch(),
-                  builder: (context, snapshot) {
-                    final sync = ref.watch(syncServiceProvider);
-                    return SyncStatusTile(
-                      status: sync.status,
-                      pending: snapshot.data?.length ?? 0,
-                      onRetry: sync.synchronize,
-                      onLogout: logout,
-                      showLogout: false,
-                    );
-                  },
-                ),
-              ],
-            ),
+            const SettingsSection(children: [SyncCenter()]),
             const SizedBox(height: 24),
             SettingsSection(
               children: [

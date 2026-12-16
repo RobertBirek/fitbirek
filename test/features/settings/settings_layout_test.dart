@@ -104,6 +104,25 @@ void main() {
     return router;
   }
 
+  testWidgets('sync center links to backup at 200% text', (tester) async {
+    final router = await mount(tester, width: 320, scale: 2);
+    await tester.ensureVisible(find.text('Centrum synchronizacji'));
+    await tester.tap(find.text('Centrum synchronizacji'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Ostatnia udana synchronizacja'),
+      findsOneWidget,
+    );
+    await tester.ensureVisible(find.text('Otwórz kopie i odzyskiwanie'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Otwórz kopie i odzyskiwanie'));
+    await tester.pumpAndSettle();
+    expect(router.state.uri.path, '/settings/backup');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpAndSettle();
+  });
+
   testWidgets(
     'production router: compact panel, nested details and back keep shell',
     (tester) async {

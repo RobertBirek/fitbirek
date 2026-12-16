@@ -6,6 +6,7 @@ import 'package:uuid/uuid.dart';
 import '../api/api_client.dart';
 import '../database/app_database.dart';
 import 'sync_models.dart';
+import 'online_events.dart';
 import 'sync_store.dart';
 import 'sync_quarantine.dart';
 import 'user_collections.dart';
@@ -47,6 +48,7 @@ class SyncService extends ChangeNotifier {
     this.onUnauthorized,
     this.currentAccountId,
     this.retryInterval = const Duration(seconds: 15),
+    this.reconnects,
   }) : store = SyncStore(db);
   final AppDatabase db;
   final SyncApi api;
@@ -54,10 +56,29 @@ class SyncService extends ChangeNotifier {
   final Future<void> Function()? onUnauthorized;
   final Future<String?> Function()? currentAccountId;
   final Duration retryInterval;
+  final Stream<void>? reconnects;
+  StreamSubscription<void>? _online;
   SyncStatus status = SyncStatus.idle;
   Future<void>? _running;
   StreamSubscription<dynamic>? _mutations;
   Timer? _retry;
+  bool _rerun = false;
+  bool _reconnected = false;
+  bool _pulling = false;
+  int _failures = 0;
+  DateTime? lastSuccessAt;
+  DateTime? nextRetryAt;
+  int heldCount = 0;
+  String? _heldProfile;
+  bool get canRetryProfile =>
+      status == SyncStatus.conflict && _heldProfile != null;
+  Duration get retryDelay => switch (_failures) {
+    0 || 1 => retryInterval,
+    2 => retryInterval * 2,
+    3 => retryInterval * 4,
+    4 => retryInterval * 8,
+    _ => retryInterval * 20,
+  };
   bool _enabled = false;
   bool _disposed = false;
   int _generation = 0;
@@ -66,6 +87,7 @@ class SyncService extends ChangeNotifier {
 
   Future<void> bindAccount(String accountId) async {
     _generation++;
+    _resetSchedule();
     await db.transaction(() async {
       final state = await db.syncDao.readState();
       if (state != null && state.accountId != accountId) {
@@ -89,23 +111,56 @@ class SyncService extends ChangeNotifier {
     _enabled = true;
   }
 
-  /// Watch committed local mutations and probe connectivity periodically. The
-  /// timer also catches reconnects where the platform emits no network event.
+  void _resetSchedule() {
+    _retry?.cancel();
+    _retry = null;
+    _rerun = false;
+    _reconnected = false;
+    _pulling = false;
+    _failures = 0;
+    nextRetryAt = null;
+    lastSuccessAt = null;
+    heldCount = 0;
+    _heldProfile = null;
+  }
+
+  /// Inserts cover both new writes and coalesced replacements. Ignore our
+  /// own attempted updates / ACK deletions and never spin on a durable hold.
   void start() {
-    _mutations ??= db.select(db.syncOutbox).watch().listen((_) {
-      if (_running == null) unawaited(synchronize());
+    _online ??= (reconnects ?? onlineEvents()).listen((_) {
+      if (_running != null) {
+        _reconnected = true;
+      } else if (_failures > 0) {
+        unawaited(synchronize());
+      }
     });
-    _retry ??= Timer.periodic(retryInterval, (_) => unawaited(synchronize()));
+    _mutations ??= db
+        .tableUpdates(
+          TableUpdateQuery.onTable(
+            db.syncOutbox,
+            limitUpdateKind: UpdateKind.insert,
+          ),
+        )
+        .listen((_) {
+          if (!_enabled || _disposed) return;
+          if (_running == null) {
+            if (_failures == 0) unawaited(synchronize());
+          } else if (_pulling) {
+            _rerun = true;
+          }
+        });
     unawaited(synchronize());
   }
 
   Future<void> stop() async {
     _enabled = false;
     final generation = ++_generation;
-    _retry?.cancel();
-    _retry = null;
+    _resetSchedule();
     final mutations = _mutations;
     _mutations = null;
+    final online = _online;
+    _online = null;
+    await online?.cancel();
     await mutations?.cancel();
     await _running;
     if (_generation == generation) _setStatus(SyncStatus.signedOut);
@@ -113,14 +168,43 @@ class SyncService extends ChangeNotifier {
 
   Future<void> synchronize() {
     if (!_enabled || _disposed) return Future.value();
-    return _running ??= _run(_generation).whenComplete(() {
+    if (_running != null) return _running!;
+    _retry?.cancel();
+    nextRetryAt = null;
+    final generation = _generation;
+    return _running = _run(generation).whenComplete(() {
       _running = null;
+      _pulling = false;
+      if (!_enabled || _disposed) return;
+      if (generation != _generation) {
+        if (_mutations != null) unawaited(synchronize());
+        return;
+      }
+      final failed = status == SyncStatus.error || status == SyncStatus.offline;
+      _failures = failed ? _failures + 1 : 0;
+      if (status == SyncStatus.idle && !_rerun) lastSuccessAt = DateTime.now();
+      final again = failed ? _reconnected : _rerun;
+      _reconnected = false;
+      _rerun = false;
+      if (_mutations != null) {
+        final delay = again ? Duration.zero : retryDelay;
+        if (failed) nextRetryAt = DateTime.now().add(delay);
+        _retry = Timer(delay, () => unawaited(synchronize()));
+      }
+      notifyListeners();
     });
   }
 
   /// Administrative/user-confirmed recovery after preserving the local backup
   /// and quarantined raw snapshot. A compatible/corrected remote record must
   /// have been pulled first; ordinary synchronize never releases this hold.
+  Future<void> retryCurrentProfile(String accountId) async {
+    final id = _heldProfile;
+    if (id == null || !canRetryProfile) throw StateError('No profile hold');
+    await retryProfileCollectionConflict(accountId, id);
+    await synchronize();
+  }
+
   Future<void> retryProfileCollectionConflict(
     String accountId,
     String profileId,
@@ -143,6 +227,10 @@ class SyncService extends ChangeNotifier {
       }
 
       await guard();
+      final held = await SyncQuarantine(db, store).heldKeys(accountId);
+      if (held.contains('profile:$profileId')) {
+        throw StateError('Profil jest objęty dodatkową blokadą.');
+      }
       await store.retryHeldProfile(profileId);
       await guard();
     });
@@ -193,32 +281,19 @@ class SyncService extends ChangeNotifier {
           final held = await quarantine.heldKeys(_accountId!);
           if (held.isNotEmpty) blocked = true;
           if (heldProfiles.isNotEmpty) blocked = true;
-          final pending = await db.syncDao.pendingOperations();
-          final keys = <String>{};
-          final next = pending
-              .where(
-                (o) =>
-                    !held.contains('${o.entityType.wireName}:${o.entityId}') &&
-                    !(o.entityType == SyncEntityType.workoutSet &&
-                        held.contains(
-                          'workoutSession:${o.payload['sessionSyncId']}',
-                        )) &&
-                    !(o.entityType == SyncEntityType.profile &&
-                        heldProfiles.contains(o.entityId)) &&
-                    keys.add('${o.entityType.name}:${o.entityId}'),
-              )
-              .toList();
-          // Coalescing a finished session can place it after its sets in the
-          // outbox. Publish parents first, including across batch boundaries.
-          final ops = [
-            for (final type in SyncEntityType.values)
-              for (final op in next)
-                if (op.entityType == type) op,
-          ].take(100).toList();
-          for (final op in ops) {
-            await (db.update(db.syncOutbox)
-                  ..where((o) => o.operationId.equals(op.operationId)))
+          final ops = await db.syncDao.dispatchBatch({
+            ...held,
+            for (final id in heldProfiles) 'profile:$id',
+          });
+          if (ops.isNotEmpty) {
+            await (db.update(db.syncOutbox)..where(
+                  (o) =>
+                      o.operationId.isIn(ops.map((op) => op.operationId)) &
+                      o.attempted.equals(false),
+                ))
                 .write(const SyncOutboxCompanion(attempted: Value(true)));
+          } else {
+            _pulling = true;
           }
           return ops;
         });
@@ -315,12 +390,7 @@ class SyncService extends ChangeNotifier {
                     return;
                   }
                 }
-                final later = (await db.syncDao.pendingOperations()).any(
-                  (o) =>
-                      o.operationId != op.operationId &&
-                      o.entityType == op.entityType &&
-                      o.entityId == op.entityId,
-                );
+                final later = await db.syncDao.hasSuccessor(op);
                 if (op.entityType == SyncEntityType.profile &&
                     later &&
                     !op.deleted &&
@@ -473,6 +543,7 @@ class SyncService extends ChangeNotifier {
           throw const FormatException('Missing push outcomes');
         }
       }
+      _pulling = true;
       while (_enabled) {
         await _guard(generation);
         final state = await db.syncDao.readState();
@@ -514,13 +585,22 @@ class SyncService extends ChangeNotifier {
             }
           }
           final unrecovered = await quarantine.recover(_accountId!);
-          blocked =
-              unrecovered ||
-              (await quarantine.heldKeys(_accountId!)).isNotEmpty ||
-              (await store.heldProfileIds()).isNotEmpty;
+          final held = await quarantine.heldKeys(_accountId!);
+          final profiles = await store.heldProfileIds();
+          blocked = unrecovered || held.isNotEmpty || profiles.isNotEmpty;
           await db
               .update(db.syncState)
               .write(SyncStateCompanion(fullCursor: Value(cursor)));
+          await _guard(generation);
+          heldCount = {
+            ...held,
+            for (final id in profiles) 'profile:$id',
+          }.length;
+          _heldProfile =
+              profiles.length == 1 &&
+                  !held.contains('profile:${profiles.single}')
+              ? profiles.single
+              : null;
         });
         if (changes.length < 500) break;
       }
@@ -563,8 +643,9 @@ class SyncService extends ChangeNotifier {
     _disposed = true;
     _enabled = false;
     _generation++;
-    _retry?.cancel();
+    _resetSchedule();
     unawaited(_mutations?.cancel());
+    unawaited(_online?.cancel());
     super.dispose();
   }
 }

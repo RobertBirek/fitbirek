@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show listEquals;
 
 import 'package:uuid/uuid.dart';
 
@@ -63,6 +64,30 @@ class BackupService {
   final AppDatabase db;
 
   BackupService(this.db);
+
+  /// Never expose another account's restore point, including after logout.
+  Future<RestoreSnapshotData?> restorePoint(String accountId) =>
+      db.transaction(() async {
+        final state = await db.syncDao.readState();
+        if (state?.accountId != accountId || state?.offlineAccess != true) {
+          return null;
+        }
+        return (db.select(
+          db.restoreSnapshots,
+        )..where((s) => s.accountId.equals(accountId))).getSingleOrNull();
+      });
+
+  Future<String> currentSummary() async {
+    final row = await db.customSelect('''
+      SELECT (SELECT count(*) FROM workout_sessions WHERE deleted_at_utc IS NULL) AS sessions,
+             (SELECT count(*) FROM sets_log WHERE deleted_at_utc IS NULL) AS sets,
+             (SELECT count(*) FROM measurements WHERE deleted_at_utc IS NULL) AS measurements,
+             (SELECT count(*) FROM workout_plans WHERE deleted_at_utc IS NULL) AS plans
+    ''').getSingle();
+    return 'Na urządzeniu: sesje: ${row.read<int>('sessions')}, '
+        'serie: ${row.read<int>('sets')}, pomiary: ${row.read<int>('measurements')}, '
+        'plany: ${row.read<int>('plans')}.';
+  }
 
   // ---------------------------------------------------------------------
   // EKSPORT
@@ -284,11 +309,13 @@ class BackupService {
   static ImportResult preview(Uint8List bytes) {
     try {
       final archive = _parse(bytes);
-      int count(String key) => (archive.data[key] as List).length;
+      int count(String key) => (archive.data[key] as List)
+          .where((row) => row['archiveDeletedAtUtc'] == null)
+          .length;
       return ImportResult(
         success: true,
         message:
-            'Format kopii: ${archive.version}. Wiersze w pliku: '
+            'Format kopii: ${archive.version}. W kopii: '
             'sesje: ${count('workoutSessions')}, serie: ${count('setsLog')}, '
             'pomiary: ${count('measurements')}, plany: ${count('workoutPlans')}.',
       );
@@ -297,7 +324,24 @@ class BackupService {
     }
   }
 
-  Future<ImportResult> importFromBytes(Uint8List bytes) async {
+  Future<ImportResult> importFromBytes(Uint8List bytes) =>
+      _restore(bytes, local: false);
+
+  /// Called within the UI's binding-guarded transaction. A file cannot
+  /// opt out of archiving recovery evidence by claiming to be local.
+  Future<ImportResult> restoreLocal(String accountId, Uint8List selected) =>
+      db.transaction(() async {
+        final latest = await restorePoint(accountId);
+        if (latest == null || !listEquals(latest.archive, selected)) {
+          return const ImportResult(
+            success: false,
+            message: 'Kopia zmieniła się. Sprawdź ją ponownie.',
+          );
+        }
+        return _restore(latest.archive, local: true);
+      });
+
+  Future<ImportResult> _restore(Uint8List bytes, {required bool local}) async {
     late final int schemaVersion;
     late final Map<String, dynamic> data;
     try {
@@ -325,6 +369,22 @@ class BackupService {
         // A replace-style restore cannot safely delete quarantined source data.
         // Export remains lossless; refusal retains raw rows and pending outcomes.
         await _requireReadableCurrentExtensions();
+        // Same transaction as replacement: quota failures abort the import;
+        // failed imports and revoked UI operations retain the old restore point.
+        final binding = await db.syncDao.readState();
+        if (binding != null) {
+          if (!binding.offlineAccess) throw StateError('Locked account');
+          final archive = await BackupService(db).exportToBytes();
+          await db
+              .into(db.restoreSnapshots)
+              .insertOnConflictUpdate(
+                RestoreSnapshotsCompanion.insert(
+                  accountId: binding.accountId,
+                  savedAt: DateTime.now().toUtc(),
+                  archive: archive,
+                ),
+              );
+        }
         final profileCollectionClears = <String>{};
         final profileBefore = await db.userProfileDao.watchProfileOnce();
         final favoritesBefore = await db.select(db.exerciseFavorites).get();
@@ -445,7 +505,7 @@ class BackupService {
         await SyncStore(
           db,
         ).enqueueAll(profileCollectionClears: profileCollectionClears);
-        if (schemaVersion == 4 && data['syncRecovery'] != null) {
+        if (!local && schemaVersion == 4) {
           final recovery = Map<String, dynamic>.from(
             data['syncRecovery'] as Map,
           );

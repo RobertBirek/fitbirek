@@ -14,7 +14,12 @@ void main() {
       '$kind same-day instants keep hour spacing and accessible times',
       (tester) async {
         final dates = [
-          for (final hour in [8, 9, 11]) DateTime.utc(2026, 10, 1, hour),
+          // Scores are stored as instants but displayed in device-local time.
+          for (final hour in [8, 9, 11])
+            if (kind == 'score')
+              DateTime(2026, 10, 1, hour).toUtc()
+            else
+              DateTime.utc(2026, 10, 1, hour),
         ];
         await tester.pumpWidget(
           MaterialApp(

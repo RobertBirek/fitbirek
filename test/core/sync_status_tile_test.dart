@@ -4,6 +4,22 @@ import 'package:fitbirek_training/core/sync/sync_service.dart';
 import 'package:fitbirek_training/core/sync/sync_status_tile.dart';
 
 void main() {
+  testWidgets('pending queue never reports ready', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SyncStatusTile(
+            status: SyncStatus.idle,
+            pending: 3,
+            onRetry: () {},
+            onLogout: () {},
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Synchronizacja gotowa'), findsNothing);
+    expect(find.text('Oczekuje na wysłanie'), findsOneWidget);
+  });
   testWidgets('held state explains local queue and safe retry', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

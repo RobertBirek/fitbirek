@@ -43,6 +43,7 @@ part 'app_database.g.dart';
     SyncState,
     SyncOutbox,
     SyncDeferredRecords,
+    RestoreSnapshots,
     ExerciseFavorites,
     HealthSamples,
   ],
@@ -66,10 +67,25 @@ class AppDatabase extends _$AppDatabase {
     : super(guardDatabaseSchema(executor));
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
+
+  Future<void> _indexOutbox() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS outbox_dispatch ON sync_outbox '
+      '(entity_type, attempted DESC, created_at_utc)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS outbox_entity ON sync_outbox '
+      '(entity_type, entity_id)',
+    );
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) async {
+      await m.createAll();
+      await _indexOutbox();
+    },
     onUpgrade: (m, from, to) async {
       if (from < 15) {
         await m.addColumn(setsLog, setsLog.setRole);
@@ -114,6 +130,10 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(syncDeferredRecords);
         // The new full_cursor default 0 replays discarded v3 payloads too.
         // Never reset the legacy cursor: old tabs still own that watermark.
+      }
+      if (from < 16) {
+        await m.createTable(restoreSnapshots);
+        await _indexOutbox();
       }
     },
   );

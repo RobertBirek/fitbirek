@@ -25,7 +25,17 @@ zadaniem implementacyjnym: [uzgodnienia na przyszłość](../future-private-acco
 - Nie edytuj historycznych migracji.
 - Zmiana tabel Drift wymaga migracji, regeneracji i testu istniejącej bazy.
 - Zmiana synchronizowanej encji wymaga klienta, backendu, outboxa, pull/push i testów restore.
-- Bieżący Drift15 dodaje nullable `SetsLog.setRole` i
+- Drift16 dodaje lokalną tabelę `restore_snapshots` (patrz `backup.md`) oraz
+  indeksy `outbox_dispatch` i `outbox_entity`. Klient Drift15 odrzuci bazę
+  już otwartą przez wersję 16. Nie cofać `user_version` ani nie usuwać danych
+  strony. Przy wdrożeniu i rollbacku wymagany klient obsługujący schemat 16.
+  `dispatchBatch` zachowuje kolejność typów, pierwszeństwo attempted, FIFO
+  i najwyżej jedną operację encji. Obserwacja INSERT nie reaguje na własne
+  ACK. Błędy: 15/30/60/120/300 s, ręczne ponowienie i Web online bez czekania.
+  `sync_center.dart` korzysta z pasywnego agregatu, pokazuje czas w sesji,
+  nie ujawnia payloadów ani UUID. Ponowienie dotyczy tylko hold kolekcji
+  profilu, po potwierdzeniu zachowania kopii. Inne hold pozostają wstrzymane.
+- Drift15 dodaje nullable `SetsLog.setRole` i
   `UserProfiles.trainingProgramsJson` (14→15, bez backfillu). Opcjonalny wire
   `setRole` zachowuje omission żywej serii, explicit NULL resetuje do legacy;
   revival nie dziedziczy roli. `trainingPrograms` to oddzielna kolekcja profilu,

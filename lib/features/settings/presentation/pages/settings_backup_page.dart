@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+import 'package:drift/drift.dart' show Variable;
 import 'package:file_picker/file_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
@@ -104,9 +107,10 @@ class _SettingsBackupPageState extends ConsumerState<SettingsBackupPage> {
       title: const Text('Uwaga: import zastąpi dane'),
       content: Text(
         '$summary\n\n'
-        'Import wczyta dane z pliku backupu i CAŁKOWICIE ZASTĄPI '
+        'Przed zapisem powstanie lokalna kopia bezpieczeństwa. Zastąpi poprzednią kopię na tym urządzeniu.\n\n'
+        'Import CAŁKOWICIE ZASTĄPI '
         'wszystkie obecne dane w aplikacji (profil, historia treningów, '
-        'pomiary, rekordy, plany). Ta operacja jest nieodwracalna.\n\n'
+        'pomiary, rekordy, plany). Zmiany zostaną zsynchronizowane z kontem.\n\n'
         'Apple Zdrowie pozostaje bez zmian: próbki z kopii nie są '
         'odtwarzane, importów ani oczekujących usunięć nie kasujemy. '
         'Na nowym urządzeniu importy pobierze synchronizacja bieżącego konta.\n\n'
@@ -126,7 +130,7 @@ class _SettingsBackupPageState extends ConsumerState<SettingsBackupPage> {
     ),
   );
 
-  Future<void> _handleImport() async {
+  Future<void> _handleImport({bool local = false}) async {
     final operation = _beginOperation();
     final backupService = ref.read(backupServiceProvider);
     final messenger = ScaffoldMessenger.of(context);
@@ -135,21 +139,19 @@ class _SettingsBackupPageState extends ConsumerState<SettingsBackupPage> {
       if (!await operation.captureBinding()) return;
       setState(() => _isProcessing = true);
 
-      // withData: true jest KRYTYCZNE na Web - tam nie ma dostępu do
-      // ścieżek plików, tylko do bajtów w pamięci.
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.custom,
-        allowedExtensions: ['json'],
-        withData: true,
-      );
-      if (!await operation.isAuthorized()) return;
-
-      if (result == null || result.files.isEmpty) {
-        setState(() => _isProcessing = false);
-        return;
+      final Uint8List? bytes;
+      if (local) {
+        bytes = (await backupService.restorePoint(operation.account!))?.archive;
+      } else {
+        final result = await FilePicker.platform.pickFiles(
+          type: FileType.custom,
+          allowedExtensions: ['json'],
+          withData: true,
+        );
+        if (result == null || result.files.isEmpty) return;
+        bytes = result.files.first.bytes;
       }
-
-      final bytes = result.files.first.bytes;
+      if (!await operation.isAuthorized()) return;
       if (bytes == null) {
         messenger.showSnackBar(
           const SnackBar(
@@ -157,11 +159,11 @@ class _SettingsBackupPageState extends ConsumerState<SettingsBackupPage> {
             backgroundColor: FitBirekColors.danger,
           ),
         );
-        setState(() => _isProcessing = false);
         return;
       }
 
-      final preview = BackupService.preview(bytes);
+      final selected = bytes;
+      final preview = BackupService.preview(selected);
       if (!preview.success) {
         messenger.showSnackBar(
           SnackBar(
@@ -171,8 +173,10 @@ class _SettingsBackupPageState extends ConsumerState<SettingsBackupPage> {
         );
         return;
       }
+      final current = await backupService.currentSummary();
+      if (!await operation.isAuthorized()) return;
       setState(() => _isProcessing = false);
-      if (await _confirmImport(preview.message) != true) return;
+      if (await _confirmImport('$current\n${preview.message}') != true) return;
       if (!await operation.isAuthorized()) return;
       setState(() => _isProcessing = true);
 
@@ -180,7 +184,9 @@ class _SettingsBackupPageState extends ConsumerState<SettingsBackupPage> {
       // it back if this page/account is invalidated while restore is awaiting.
       final importResult = await operation.db.transaction(() async {
         if (!await operation.isAuthorized()) throw const _BackupCancelled();
-        final result = await backupService.importFromBytes(bytes);
+        final result = local
+            ? await backupService.restoreLocal(operation.account!, selected)
+            : await backupService.importFromBytes(selected);
         if (!await operation.isAuthorized()) throw const _BackupCancelled();
         return result;
       });
@@ -249,6 +255,11 @@ class _SettingsBackupPageState extends ConsumerState<SettingsBackupPage> {
                         enabled: !_isProcessing,
                         onTap: _isProcessing ? null : _handleImport,
                       ),
+                      _RestorePointTile(
+                        onTap: _isProcessing
+                            ? null
+                            : () => _handleImport(local: true),
+                      ),
                     ],
                   ),
                 ],
@@ -262,6 +273,54 @@ class _SettingsBackupPageState extends ConsumerState<SettingsBackupPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+final _restoreDateProvider = Provider.autoDispose<Stream<DateTime?>>((ref) {
+  final db = ref.watch(appDatabaseProvider);
+  final authority = ref.watch(cachedAuthWriteAuthorityProvider);
+  void changed() => ref.invalidateSelf();
+  authority.revision.addListener(changed);
+  ref.onDispose(() => authority.revision.removeListener(changed));
+  final account = authority.state?.accountId;
+  if (account == null) return Stream.value(null);
+  return db
+      .customSelect(
+        'SELECT r.saved_at FROM restore_snapshots r JOIN sync_state s '
+        'ON r.account_id = s.account_id WHERE s.offline_access = 1 AND s.id = 1 '
+        'AND s.account_id = ?',
+        variables: [Variable(account)],
+        readsFrom: {db.restoreSnapshots, db.syncState},
+      )
+      .watchSingleOrNull()
+      .map((row) => row?.read<DateTime>('saved_at'));
+});
+
+class _RestorePointTile extends ConsumerWidget {
+  const _RestorePointTile({required this.onTap});
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final stream = ref.watch(_restoreDateProvider);
+    return StreamBuilder<DateTime?>(
+      key: ObjectKey(stream),
+      stream: stream,
+      builder: (context, snapshot) => _tile(snapshot.data),
+    );
+  }
+
+  Widget _tile(DateTime? date) {
+    if (date == null) return const SizedBox.shrink();
+    return ListTile(
+      leading: const Icon(Icons.restore),
+      title: const Text('Przywróć stan sprzed importu'),
+      subtitle: Text(
+        'Kopia lokalna • ${DateFormat('dd.MM.yyyy HH:mm').format(date.toLocal())}',
+      ),
+      enabled: onTap != null,
+      onTap: onTap,
     );
   }
 }

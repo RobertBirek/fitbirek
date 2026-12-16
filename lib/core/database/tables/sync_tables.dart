@@ -3,6 +3,17 @@ import 'package:drift/drift.dart';
 import 'exercises_table.dart';
 import 'sync_metadata.dart';
 
+/// One local undo point per account. Never part of sync or portable exports.
+@DataClassName('RestoreSnapshotData')
+class RestoreSnapshots extends Table {
+  TextColumn get accountId => text()();
+  DateTimeColumn get savedAt => dateTime()();
+  BlobColumn get archive => blob()();
+
+  @override
+  Set<Column> get primaryKey => {accountId};
+}
+
 /// Account binding and pull cursor for the single synchronized account.
 @DataClassName('SyncStateData')
 class SyncState extends Table {

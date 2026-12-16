@@ -50,6 +50,9 @@ void main() {
     await sync.bindAccount('account');
     await WorkoutRepository(db).startSession();
     final before = (await db.syncDao.pendingOperations()).single.toJson();
+    await db.customStatement('DROP INDEX outbox_dispatch');
+    await db.customStatement('DROP INDEX outbox_entity');
+    await db.customStatement('DROP TABLE restore_snapshots');
     await db.customStatement('ALTER TABLE sync_outbox DROP COLUMN attempted');
     await db.customStatement(
       'ALTER TABLE sync_outbox DROP COLUMN preserve_local',

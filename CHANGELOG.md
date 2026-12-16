@@ -6,6 +6,19 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/), wersjonowanie 
 
 ---
 
+## [1.26.0+46] — w przygotowaniu
+
+### Added
+- Centrum synchronizacji w Ustawieniach: status kolejki, czas udanej wymiany
+  w bieżącej sesji, termin ponowienia, diagnostyka i jawne scalanie profilu.
+- Lokalna kopia sprzed ostatniego importu dla konta, porównanie liczby
+  rekordów i przywracanie z potwierdzeniem. Drift 16, format pliku nadal 4.
+
+### Changed
+- Indeksowane pobieranie kolejki partiami po 100, ponowna wysyłka po zapisie
+  w trakcie pobierania i odstępy po błędach od 15 sekund do pięciu minut.
+  Web reaguje też na powrót sieci.
+
 ## [1.25.3+45] — 2026-12-16
 
 ### Fixed

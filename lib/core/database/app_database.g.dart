@@ -9166,6 +9166,277 @@ class SyncDeferredRecordsCompanion
   }
 }
 
+class $RestoreSnapshotsTable extends RestoreSnapshots
+    with TableInfo<$RestoreSnapshotsTable, RestoreSnapshotData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $RestoreSnapshotsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _accountIdMeta = const VerificationMeta(
+    'accountId',
+  );
+  @override
+  late final GeneratedColumn<String> accountId = GeneratedColumn<String>(
+    'account_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _savedAtMeta = const VerificationMeta(
+    'savedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> savedAt = GeneratedColumn<DateTime>(
+    'saved_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _archiveMeta = const VerificationMeta(
+    'archive',
+  );
+  @override
+  late final GeneratedColumn<Uint8List> archive = GeneratedColumn<Uint8List>(
+    'archive',
+    aliasedName,
+    false,
+    type: DriftSqlType.blob,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [accountId, savedAt, archive];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'restore_snapshots';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RestoreSnapshotData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('account_id')) {
+      context.handle(
+        _accountIdMeta,
+        accountId.isAcceptableOrUnknown(data['account_id']!, _accountIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountIdMeta);
+    }
+    if (data.containsKey('saved_at')) {
+      context.handle(
+        _savedAtMeta,
+        savedAt.isAcceptableOrUnknown(data['saved_at']!, _savedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_savedAtMeta);
+    }
+    if (data.containsKey('archive')) {
+      context.handle(
+        _archiveMeta,
+        archive.isAcceptableOrUnknown(data['archive']!, _archiveMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_archiveMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {accountId};
+  @override
+  RestoreSnapshotData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RestoreSnapshotData(
+      accountId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_id'],
+      )!,
+      savedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}saved_at'],
+      )!,
+      archive: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}archive'],
+      )!,
+    );
+  }
+
+  @override
+  $RestoreSnapshotsTable createAlias(String alias) {
+    return $RestoreSnapshotsTable(attachedDatabase, alias);
+  }
+}
+
+class RestoreSnapshotData extends DataClass
+    implements Insertable<RestoreSnapshotData> {
+  final String accountId;
+  final DateTime savedAt;
+  final Uint8List archive;
+  const RestoreSnapshotData({
+    required this.accountId,
+    required this.savedAt,
+    required this.archive,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['account_id'] = Variable<String>(accountId);
+    map['saved_at'] = Variable<DateTime>(savedAt);
+    map['archive'] = Variable<Uint8List>(archive);
+    return map;
+  }
+
+  RestoreSnapshotsCompanion toCompanion(bool nullToAbsent) {
+    return RestoreSnapshotsCompanion(
+      accountId: Value(accountId),
+      savedAt: Value(savedAt),
+      archive: Value(archive),
+    );
+  }
+
+  factory RestoreSnapshotData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RestoreSnapshotData(
+      accountId: serializer.fromJson<String>(json['accountId']),
+      savedAt: serializer.fromJson<DateTime>(json['savedAt']),
+      archive: serializer.fromJson<Uint8List>(json['archive']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'accountId': serializer.toJson<String>(accountId),
+      'savedAt': serializer.toJson<DateTime>(savedAt),
+      'archive': serializer.toJson<Uint8List>(archive),
+    };
+  }
+
+  RestoreSnapshotData copyWith({
+    String? accountId,
+    DateTime? savedAt,
+    Uint8List? archive,
+  }) => RestoreSnapshotData(
+    accountId: accountId ?? this.accountId,
+    savedAt: savedAt ?? this.savedAt,
+    archive: archive ?? this.archive,
+  );
+  RestoreSnapshotData copyWithCompanion(RestoreSnapshotsCompanion data) {
+    return RestoreSnapshotData(
+      accountId: data.accountId.present ? data.accountId.value : this.accountId,
+      savedAt: data.savedAt.present ? data.savedAt.value : this.savedAt,
+      archive: data.archive.present ? data.archive.value : this.archive,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RestoreSnapshotData(')
+          ..write('accountId: $accountId, ')
+          ..write('savedAt: $savedAt, ')
+          ..write('archive: $archive')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(accountId, savedAt, $driftBlobEquality.hash(archive));
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RestoreSnapshotData &&
+          other.accountId == this.accountId &&
+          other.savedAt == this.savedAt &&
+          $driftBlobEquality.equals(other.archive, this.archive));
+}
+
+class RestoreSnapshotsCompanion extends UpdateCompanion<RestoreSnapshotData> {
+  final Value<String> accountId;
+  final Value<DateTime> savedAt;
+  final Value<Uint8List> archive;
+  final Value<int> rowid;
+  const RestoreSnapshotsCompanion({
+    this.accountId = const Value.absent(),
+    this.savedAt = const Value.absent(),
+    this.archive = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RestoreSnapshotsCompanion.insert({
+    required String accountId,
+    required DateTime savedAt,
+    required Uint8List archive,
+    this.rowid = const Value.absent(),
+  }) : accountId = Value(accountId),
+       savedAt = Value(savedAt),
+       archive = Value(archive);
+  static Insertable<RestoreSnapshotData> custom({
+    Expression<String>? accountId,
+    Expression<DateTime>? savedAt,
+    Expression<Uint8List>? archive,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (accountId != null) 'account_id': accountId,
+      if (savedAt != null) 'saved_at': savedAt,
+      if (archive != null) 'archive': archive,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RestoreSnapshotsCompanion copyWith({
+    Value<String>? accountId,
+    Value<DateTime>? savedAt,
+    Value<Uint8List>? archive,
+    Value<int>? rowid,
+  }) {
+    return RestoreSnapshotsCompanion(
+      accountId: accountId ?? this.accountId,
+      savedAt: savedAt ?? this.savedAt,
+      archive: archive ?? this.archive,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (accountId.present) {
+      map['account_id'] = Variable<String>(accountId.value);
+    }
+    if (savedAt.present) {
+      map['saved_at'] = Variable<DateTime>(savedAt.value);
+    }
+    if (archive.present) {
+      map['archive'] = Variable<Uint8List>(archive.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RestoreSnapshotsCompanion(')
+          ..write('accountId: $accountId, ')
+          ..write('savedAt: $savedAt, ')
+          ..write('archive: $archive, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $ExerciseFavoritesTable extends ExerciseFavorites
     with TableInfo<$ExerciseFavoritesTable, ExerciseFavoriteData> {
   @override
@@ -10268,6 +10539,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SyncOutboxTable syncOutbox = $SyncOutboxTable(this);
   late final $SyncDeferredRecordsTable syncDeferredRecords =
       $SyncDeferredRecordsTable(this);
+  late final $RestoreSnapshotsTable restoreSnapshots = $RestoreSnapshotsTable(
+    this,
+  );
   late final $ExerciseFavoritesTable exerciseFavorites =
       $ExerciseFavoritesTable(this);
   late final $HealthSamplesTable healthSamples = $HealthSamplesTable(this);
@@ -10302,6 +10576,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     syncState,
     syncOutbox,
     syncDeferredRecords,
+    restoreSnapshots,
     exerciseFavorites,
     healthSamples,
   ];
@@ -15050,6 +15325,178 @@ typedef $$SyncDeferredRecordsTableProcessedTableManager =
       SyncDeferredRecordData,
       PrefetchHooks Function()
     >;
+typedef $$RestoreSnapshotsTableCreateCompanionBuilder =
+    RestoreSnapshotsCompanion Function({
+      required String accountId,
+      required DateTime savedAt,
+      required Uint8List archive,
+      Value<int> rowid,
+    });
+typedef $$RestoreSnapshotsTableUpdateCompanionBuilder =
+    RestoreSnapshotsCompanion Function({
+      Value<String> accountId,
+      Value<DateTime> savedAt,
+      Value<Uint8List> archive,
+      Value<int> rowid,
+    });
+
+class $$RestoreSnapshotsTableFilterComposer
+    extends Composer<_$AppDatabase, $RestoreSnapshotsTable> {
+  $$RestoreSnapshotsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get savedAt => $composableBuilder(
+    column: $table.savedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get archive => $composableBuilder(
+    column: $table.archive,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$RestoreSnapshotsTableOrderingComposer
+    extends Composer<_$AppDatabase, $RestoreSnapshotsTable> {
+  $$RestoreSnapshotsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get accountId => $composableBuilder(
+    column: $table.accountId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get savedAt => $composableBuilder(
+    column: $table.savedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get archive => $composableBuilder(
+    column: $table.archive,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$RestoreSnapshotsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $RestoreSnapshotsTable> {
+  $$RestoreSnapshotsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get accountId =>
+      $composableBuilder(column: $table.accountId, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get savedAt =>
+      $composableBuilder(column: $table.savedAt, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get archive =>
+      $composableBuilder(column: $table.archive, builder: (column) => column);
+}
+
+class $$RestoreSnapshotsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $RestoreSnapshotsTable,
+          RestoreSnapshotData,
+          $$RestoreSnapshotsTableFilterComposer,
+          $$RestoreSnapshotsTableOrderingComposer,
+          $$RestoreSnapshotsTableAnnotationComposer,
+          $$RestoreSnapshotsTableCreateCompanionBuilder,
+          $$RestoreSnapshotsTableUpdateCompanionBuilder,
+          (
+            RestoreSnapshotData,
+            BaseReferences<
+              _$AppDatabase,
+              $RestoreSnapshotsTable,
+              RestoreSnapshotData
+            >,
+          ),
+          RestoreSnapshotData,
+          PrefetchHooks Function()
+        > {
+  $$RestoreSnapshotsTableTableManager(
+    _$AppDatabase db,
+    $RestoreSnapshotsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$RestoreSnapshotsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$RestoreSnapshotsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$RestoreSnapshotsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> accountId = const Value.absent(),
+                Value<DateTime> savedAt = const Value.absent(),
+                Value<Uint8List> archive = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RestoreSnapshotsCompanion(
+                accountId: accountId,
+                savedAt: savedAt,
+                archive: archive,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String accountId,
+                required DateTime savedAt,
+                required Uint8List archive,
+                Value<int> rowid = const Value.absent(),
+              }) => RestoreSnapshotsCompanion.insert(
+                accountId: accountId,
+                savedAt: savedAt,
+                archive: archive,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$RestoreSnapshotsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $RestoreSnapshotsTable,
+      RestoreSnapshotData,
+      $$RestoreSnapshotsTableFilterComposer,
+      $$RestoreSnapshotsTableOrderingComposer,
+      $$RestoreSnapshotsTableAnnotationComposer,
+      $$RestoreSnapshotsTableCreateCompanionBuilder,
+      $$RestoreSnapshotsTableUpdateCompanionBuilder,
+      (
+        RestoreSnapshotData,
+        BaseReferences<
+          _$AppDatabase,
+          $RestoreSnapshotsTable,
+          RestoreSnapshotData
+        >,
+      ),
+      RestoreSnapshotData,
+      PrefetchHooks Function()
+    >;
 typedef $$ExerciseFavoritesTableCreateCompanionBuilder =
     ExerciseFavoritesCompanion Function({
       Value<String> syncId,
@@ -15762,6 +16209,8 @@ class $AppDatabaseManager {
       $$SyncOutboxTableTableManager(_db, _db.syncOutbox);
   $$SyncDeferredRecordsTableTableManager get syncDeferredRecords =>
       $$SyncDeferredRecordsTableTableManager(_db, _db.syncDeferredRecords);
+  $$RestoreSnapshotsTableTableManager get restoreSnapshots =>
+      $$RestoreSnapshotsTableTableManager(_db, _db.restoreSnapshots);
   $$ExerciseFavoritesTableTableManager get exerciseFavorites =>
       $$ExerciseFavoritesTableTableManager(_db, _db.exerciseFavorites);
   $$HealthSamplesTableTableManager get healthSamples =>

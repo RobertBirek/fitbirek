@@ -12,7 +12,7 @@ void main() {
     () async {
       final db = AppDatabase.forTesting(NativeDatabase.memory());
       addTearDown(db.close);
-      expect(db.schemaVersion, 15);
+      expect(db.schemaVersion, 16);
       final session = await WorkoutRepository(db).startSession();
       await WorkoutRepository(db).logSet(
         sessionId: session,
@@ -97,7 +97,7 @@ void main() {
       expect(
         (await db.customSelect('PRAGMA user_version').getSingle())
             .data['user_version'],
-        15,
+        16,
       );
       expect(
         (await db

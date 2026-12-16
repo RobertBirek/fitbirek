@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:crypto/crypto.dart';
 import 'package:fitbirek_training/core/database/app_database.dart';
 import 'package:fitbirek_training/core/sync/sync_service.dart';
+import 'package:fitbirek_training/core/sync/sync_quarantine.dart';
 import 'package:fitbirek_training/core/sync/sync_store.dart';
 import 'package:fitbirek_training/core/sync/sync_models.dart';
 import 'package:fitbirek_training/features/exercises/data/user_collections_repository.dart';
@@ -143,8 +144,10 @@ void main() {
       final attempted = (await b.syncDao.pendingOperations()).single.toJson();
       await sb.synchronize();
       expect(sb.status, SyncStatus.conflict);
+      expect(sb.canRetryProfile, isTrue);
+      expect(sb.heldCount, 1);
       await expectLater(
-        sb.retryProfileCollectionConflict('account', profile.syncId),
+        sb.retryCurrentProfile('account'),
         throwsFormatException,
       );
       expect((await b.syncDao.pendingOperations()).single.toJson(), attempted);
@@ -194,9 +197,16 @@ void main() {
       );
       expect((await b.syncDao.pendingOperations()).first.toJson(), attempted);
       await expectLater(
-        sb.retryProfileCollectionConflict('other-account', profile.syncId),
+        sb.retryCurrentProfile('other-account'),
         throwsStateError,
       );
+      final pending = await b.syncDao.pendingOperations();
+      await SyncQuarantine(b, sb.store).hold('account', pending.first, {});
+      await expectLater(sb.retryCurrentProfile('account'), throwsStateError);
+      expect((await b.syncDao.pendingOperations()).first.toJson(), attempted);
+      await (b.delete(
+        b.syncDeferredRecords,
+      )..where((r) => r.entityType.equals(SyncQuarantine.pushType))).go();
       await sb.retryProfileCollectionConflict('account', profile.syncId);
       final fresh = (await b.syncDao.pendingOperations()).single;
       expect(fresh.operationId, isNot(attempted['operationId']));
