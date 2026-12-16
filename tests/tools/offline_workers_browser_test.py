@@ -66,8 +66,9 @@ class OfflineWorkersBrowserTest(unittest.TestCase):
                         '-o', '/fixture/drift-probe.js'], check=True)
         # Existing Flutter 3.35.4 release artifact, no image build or runtime start.
         container = 'fit-canvaskit-fixture-' + uuid.uuid4().hex[:12]
-        subprocess.run(['docker', 'create', '--name', container, '--network', 'none',
-                        'fit-web:candidate-1.14.0-27'], check=True, capture_output=True)
+        runtime = os.environ.get('FIT_WEB_FIXTURE_IMAGE', 'fit-web:production')
+        subprocess.run(['docker', 'create', '--pull=never', '--name', container,
+                        '--network', 'none', runtime], check=True, capture_output=True)
         try:
             subprocess.run(['docker', 'cp', f'{container}:/usr/share/nginx/html/canvaskit/canvaskit.wasm',
                             str(cls.compiled / 'canvaskit.wasm')], check=True)

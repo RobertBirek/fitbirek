@@ -71,3 +71,46 @@ ze współdzielonego cache, obrazów ani wolumenów.
 
 Weryfikacja zmian: 1861 testów Flutter w Europe/Warsaw, analiza bez uwag,
 506 plików sprawdzonych formatowaniem. Benchmark uruchamiany osobno.
+
+## Druga część — kandydat 1.27.0+48
+
+Źródło aplikacji `9b6fe4a3eeb77732218d41af4caa822d0f4d38b4` na `perf/stage3-history`.
+Kandydat z `git archive`, `fit-web:candidate-1.27.0-48-9b6fe4a`,
+ID `sha256:79669d2a45c9d8ec6ba087afc1d57637b8fd276394769493992cfd86c5807c7f`.
+Izolowany Nginx: zgodne wersja, worker, długości i SHA-256 508/508 zasobów,
+48 638 239 B, CORE 31, pakiet `8577aea2768348ec612f10822457be21ee0139315b6a550d18215fd667f60c16`.
+
+- `sets_live_session`: częściowy indeks bez zmiany `user_version`. Na SQLite
+  3.45.1 w RAM mediana 10 prób po rozgrzewce: zbiorczy zapis 10 tys. serii
+  14,61 → 15,89 ms, zbudowanie indeksu na tych danych 2,25 ms, ponowne
+  `CREATE INDEX IF NOT EXISTS` 0,052 ms. Bez pomiaru kosztu IndexedDB.
+  Stara baza 16 po ponownym otwarciu używa indeksu. Na dwóch kopiach
+  pliku stworzonego w 1.27.0 wykonano `fallback_reopen_test.dart` z gałęzi
+  awaryjnej: 1.26.0 i 1.26.1 zachowały snapshot, wysłały oryginalną
+  operację do FakeSyncApi i obsłużyły ACK. Bez migracji backendu.
+- Wykresy: min/max w przebiegu tworzącym punkty, bez drugiego sortowania
+  wyników. Historia wagi: 5 najnowszych i po rozwinięciu do 10 starszych
+  wpisów na stronę. Pełny zakres punktów pozostaje na wykresie.
+- Chromium 148, lokalny HTTP, 390×844, nowe konteksty, A/B/B/A ×3 na
+  identycznym wydanym pakiecie 1.26.0 z podmianą tylko HTML w pamięci:
+  mediana czasu do pierwszej klatki 3512,5 → 3161,5 ms. Wariant B pobierał
+  skrypt przez `preload` z dokładnym `fit-shell`, jeden transfer na stronę.
+  Osobna próba faktycznego kandydata: 4514/4298/3811/3757/3944 ms, mediana
+  3944 ms. Jeden reload offline po aktywacji workera: pierwsza klatka
+  po 1501 ms. To nie jest pomiar logowania, urządzenia ani łącza mobilnego.
+- Flutter Europe/Warsaw 1863 PASS, Docker UTC 1862 PASS i jeden pominięty,
+  wykresy UTC 11 PASS. Analiza, format, wersja, pliki generowane, lock
+  i Web SQLite zgodne. Node 32 PASS, generator offline PASS, Chromium
+  2+7+3 PASS, Nginx 1 PASS. `test_legacy_to_custom_two_tabs` przekroczył
+  limit 30 s przy pierwszej próbie; osobno i przy powtórzeniu pełnego
+  zestawu aktualizacji PASS. Przyczyny timeoutu nie potwierdzono.
+  Brak historycznego obrazu 1.14.0 uniemożliwił pierwszy start testu
+  workerów; po wskazaniu obrazu kandydata przez `FIT_WEB_FIXTURE_IMAGE`
+  wszystkie trzy testy przeszły. Zmiana fixture nie wchodzi do obrazu Web.
+- Docker: usunięto po ID 29 nieużywanych, niewspółdzielonych wpisów
+  BuildKit z październikowych kompilacji Flutter (łącznie ok. 4,05 GB
+  według BuildKit). Obrazy produkcyjny i awaryjny zachowały swoje ID.
+  Po kompilacji kandydata 64 GiB wolne. Bez usuwania obrazów i wolumenów.
+
+Wydanie przygotowane lokalnie. Przed promocją wymagane standardowe kontrole
+z `DEPLOY.md`. Nie testowano na fizycznym telefonie.

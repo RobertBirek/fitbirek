@@ -197,9 +197,11 @@ dart tests/tools/generate_offline_package_test.dart
 python3 tests/tools/offline_browser_test.py
 python3 tests/tools/offline_update_browser_test.py
 python3 tests/tools/offline_nginx_test.py
-python3 tests/tools/offline_workers_browser_test.py
+FIT_WEB_FIXTURE_IMAGE=fit-web:production python3 tests/tools/offline_workers_browser_test.py
 ```
 
+`FIT_WEB_FIXTURE_IMAGE` wskazuje lokalny obraz runtime do pobrania CanvasKit
+przez `docker cp` bez startu usługi. Przy weryfikacji wydania podaj tag kandydata.
 Dart test wymaga tylko SDK i sha256sum. Python test używa **istniejącej** instalacji
 Playwright/Chromium i lokalnego serwera loopback, nie produkcji. Goły oficjalny
 obraz Playwright Python zawiera przeglądarki, ale nie moduł Python — pierwsza
