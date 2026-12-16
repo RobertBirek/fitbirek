@@ -44,66 +44,6 @@ class SyncDao extends DatabaseAccessor<AppDatabase> with _$SyncDaoMixin {
     return rows.map(_operationFromRow).toList();
   }
 
-  /// Within one transaction: parents first, attempted bytes before successors.
-  /// Page past held entries instead of letting a blocked prefix starve the rest.
-  Future<List<SyncOperation>> dispatchBatch(Set<String> held) async {
-    const limit = 100;
-    final batch = <SyncOperation>[];
-    final types =
-        (await attachedDatabase
-                .customSelect('SELECT DISTINCT entity_type FROM sync_outbox')
-                .get())
-            .map(
-              (row) =>
-                  syncEntityTypeFromWireName(row.read<String>('entity_type')),
-            )
-            .toSet();
-    for (final type in SyncEntityType.values) {
-      if (!types.contains(type)) continue;
-      final seen = <String>{};
-      var offset = 0;
-      while (true) {
-        final rows = await attachedDatabase
-            .customSelect(
-              'SELECT * FROM sync_outbox WHERE entity_type = ? '
-              'ORDER BY attempted DESC, created_at_utc, rowid LIMIT ? OFFSET ?',
-              variables: [
-                Variable(type.wireName),
-                Variable(limit),
-                Variable(offset),
-              ],
-            )
-            .get();
-        for (final row in rows) {
-          final id = row.read<String>('entity_id');
-          if (!seen.add(id) || held.contains('${type.wireName}:$id')) continue;
-          final op = _operationFromRow(syncOutbox.map(row.data));
-          if (type == SyncEntityType.workoutSet &&
-              held.contains('workoutSession:${op.payload['sessionSyncId']}')) {
-            continue;
-          }
-          batch.add(op);
-          if (batch.length == limit) return batch;
-        }
-        if (rows.length < limit) break;
-        offset += rows.length;
-      }
-    }
-    return batch;
-  }
-
-  Future<bool> hasSuccessor(SyncOperation op) async =>
-      (await (selectOnly(syncOutbox)
-            ..addColumns([syncOutbox.operationId])
-            ..where(
-              syncOutbox.entityType.equals(op.entityType.wireName) &
-                  syncOutbox.entityId.equals(op.entityId) &
-                  syncOutbox.operationId.equals(op.operationId).not(),
-            )
-            ..limit(1))
-          .getSingleOrNull()) !=
-      null;
-
   SyncOperation _operationFromRow(SyncOutboxData row) {
     final decodedPayload = jsonDecode(row.payloadJson);
     if (decodedPayload is! Map<String, dynamic>) {

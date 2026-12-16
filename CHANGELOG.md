@@ -6,6 +6,11 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/), wersjonowanie 
 
 ---
 
+## [1.26.1+47] — wariant awaryjny, tylko w razie wycofania 1.26.0
+
+- Synchronizacja i jej interfejs z 1.25.3, schemat Drift 16 i odzyskiwanie
+  kopii z 1.26.0. Nie rozwiązuje problemów samej migracji lub importu.
+
 ## [1.26.0+46] — w przygotowaniu
 
 ### Added

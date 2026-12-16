@@ -23,8 +23,7 @@ class SyncStatusTile extends StatelessWidget {
         titleAlignment: ListTileTitleAlignment.top,
         leading: const Icon(Icons.sync),
         title: Text(switch (status) {
-          SyncStatus.idle =>
-            pending > 0 ? 'Oczekuje na wysłanie' : 'Synchronizacja gotowa',
+          SyncStatus.idle => 'Synchronizacja gotowa',
           SyncStatus.syncing => 'Synchronizowanie…',
           SyncStatus.offline => 'Offline — dane zapisane na urządzeniu',
           SyncStatus.error => 'Błąd synchronizacji — dane zachowane',
