@@ -3,7 +3,14 @@
 Production: **https://fit.birek.online**, base deployed 2026-09-10;
 Web Push deployed **2026-09-11 10:00:59 UTC** (12:00:59 Europe/Warsaw).
 Source: `/opt/fit`; runtime: `/docker/fit`; versioned templates: `deploy/`.
-Current web **1.25.2+44 deployed 2026-10-29**, web start **15:46:56 UTC**,
+Current web **1.25.3+45 deployed 2026-12-16**, web start **07:14:55 UTC**,
+source `f57dd6a` on `main`. Backup import validates sections, previews counts
+and protects active workout drafts. Only Web recreated. Fresh PostgreSQL backup,
+isolated restore, public 508/508 hashes and lengths, HTTPS smoke and sender
+heartbeat passed. API/sender 1.25.0+42, Alembic 0010, Drift 15, backup 4.
+[Release and rollback](docs/releases/2026-12-16-backup-guards-1.25.3-45.md).
+
+Previous web **1.25.2+44 deployed 2026-10-29**, web start **15:46:56 UTC**,
 public audit **15:47:47 UTC**, completed **15:47:59 UTC**; separate controller
 read-only full audit **15:48:26 UTC**. Clean pushed source **e1f64ee**. PWA
 reloadRequired instructions without automatic reload/data changes, and exact
