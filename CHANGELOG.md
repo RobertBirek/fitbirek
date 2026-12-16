@@ -6,7 +6,7 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/), wersjonowanie 
 
 ---
 
-## [1.26.0+46] — w przygotowaniu
+## [1.26.0+46] — 2026-12-16
 
 ### Added
 - Centrum synchronizacji w Ustawieniach: status kolejki, czas udanej wymiany

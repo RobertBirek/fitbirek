@@ -3,7 +3,12 @@
 Production: **https://fit.birek.online**, base deployed 2026-09-10;
 Web Push deployed **2026-09-11 10:00:59 UTC** (12:00:59 Europe/Warsaw).
 Source: `/opt/fit`; runtime: `/docker/fit`; versioned templates: `deploy/`.
-Current web **1.25.3+45 deployed 2026-12-16**, web start **07:14:55 UTC**,
+Current web **1.26.0+46 deployed 2026-12-16**, web start **12:08:16 UTC**,
+source `25858f6` on `main`. Web only. API/sender 1.25.0+42, Alembic 0010,
+Drift 16, backup 4. Do not roll back upgraded clients to Drift 15.
+[Verification and compatible sync fallback](docs/releases/2026-12-16-sync-recovery-1.26.0-46.md).
+
+Previous web **1.25.3+45 deployed 2026-12-16**, web start **07:14:55 UTC**,
 source `f57dd6a` on `main`. Backup import validates sections, previews counts
 and protects active workout drafts. Only Web recreated. Fresh PostgreSQL backup,
 isolated restore, public 508/508 hashes and lengths, HTTPS smoke and sender
