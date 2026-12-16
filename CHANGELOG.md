@@ -6,7 +6,7 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/), wersjonowanie 
 
 ---
 
-## [Unreleased]
+## [1.25.3+45] — 2026-12-16
 
 ### Fixed
 - Import kopii 1–4 odrzuca brakujące sekcje i chroni lokalne szkice aktywnych
