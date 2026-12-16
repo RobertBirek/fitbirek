@@ -12,14 +12,35 @@ class TrainingTrendRepository {
   JoinedSelectStatement _query(TrendScope? scope) {
     final sets = db.setsLog, sessions = db.workoutSessions;
     final query =
-        db.select(sets).join([
-          innerJoin(sessions, sessions.id.equalsExp(sets.sesjaId)),
-        ])..where(
-          sessions.dataKoniec.isNotNull() &
-              sessions.deletedAtUtc.isNull() &
-              sets.deletedAtUtc.isNull() &
-              effectiveWorkingSets(sets),
-        );
+        db.selectOnly(sets).join([
+            innerJoin(
+              sessions,
+              sessions.id.equalsExp(sets.sesjaId),
+              useColumns: false,
+            ),
+          ])
+          // Avoid copying guidance JSON and sync metadata for every set.
+          ..addColumns([
+            sets.cwiczenieId,
+            sets.side,
+            sets.variantId,
+            sets.sesjaId,
+            sets.id,
+            sessions.dataKoniec,
+            sets.numerSerii,
+            sets.nazwaCwiczeniaPl,
+            sets.variantLabel,
+            sets.ciezarKg,
+            sets.powtorzenia,
+            sets.czasSekund,
+            sets.rpe,
+          ])
+          ..where(
+            sessions.dataKoniec.isNotNull() &
+                sessions.deletedAtUtc.isNull() &
+                sets.deletedAtUtc.isNull() &
+                effectiveWorkingSets(sets),
+          );
     if (scope != null) {
       query.where(
         sets.cwiczenieId.equals(scope.exerciseId) &
@@ -41,20 +62,23 @@ class TrainingTrendRepository {
   }
 
   List<TrendRow> _map(List<TypedResult> rows) => rows.map((r) {
-    final s = r.readTable(db.setsLog),
-        session = r.readTable(db.workoutSessions);
+    final s = db.setsLog;
     return TrendRow(
-      scope: (exerciseId: s.cwiczenieId, side: s.side, variantId: s.variantId),
-      sessionId: session.id,
-      setId: s.id,
-      endedAt: session.dataKoniec!,
-      setNumber: s.numerSerii,
-      exerciseName: s.nazwaCwiczeniaPl,
-      variantLabel: s.variantLabel,
-      load: s.ciezarKg,
-      reps: s.powtorzenia,
-      seconds: s.czasSekund,
-      rpe: s.rpe,
+      scope: (
+        exerciseId: r.read(s.cwiczenieId)!,
+        side: r.read(s.side),
+        variantId: r.read(s.variantId),
+      ),
+      sessionId: r.read(s.sesjaId)!,
+      setId: r.read(s.id)!,
+      endedAt: r.read(db.workoutSessions.dataKoniec)!,
+      setNumber: r.read(s.numerSerii)!,
+      exerciseName: r.read(s.nazwaCwiczeniaPl)!,
+      variantLabel: r.read(s.variantLabel),
+      load: r.read(s.ciezarKg),
+      reps: r.read(s.powtorzenia),
+      seconds: r.read(s.czasSekund),
+      rpe: r.read(s.rpe),
     );
   }).toList();
   Future<List<TrendRow>> readHistory({TrendScope? scope}) async =>

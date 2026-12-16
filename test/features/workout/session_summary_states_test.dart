@@ -26,6 +26,20 @@ class SummaryRepository extends WorkoutRepository {
 }
 
 void main() {
+  test('history releases its stream when the last screen closes', () async {
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final container = ProviderContainer(
+      overrides: [appDatabaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(container.dispose);
+    final listener = container.listen(allSessionsProvider, (_, _) {});
+    await container.read(allSessionsProvider.future);
+    listener.close();
+    await container.pump();
+    expect(container.exists(allSessionsProvider), isFalse);
+  });
+
   testWidgets(
     'many sets text200 short viewport has one scroll and retains warning',
     (tester) async {

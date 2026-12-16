@@ -2447,10 +2447,11 @@ final activeWorkoutProvider =
       return ActiveWorkoutNotifier(ref);
     });
 
-final allSessionsProvider = StreamProvider<List<WorkoutSessionData>>((ref) {
-  final repo = ref.watch(workoutRepositoryProvider);
-  return repo.watchAllSessions();
-});
+final allSessionsProvider =
+    StreamProvider.autoDispose<List<WorkoutSessionData>>((ref) {
+      final repo = ref.watch(workoutRepositoryProvider);
+      return repo.watchAllSessions();
+    });
 
 final pendingWorkoutDraftsProvider = StreamProvider<List<WorkoutDraftData>>((
   ref,
