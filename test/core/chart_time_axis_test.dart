@@ -9,6 +9,49 @@ import 'package:fitbirek_training/core/widgets/test_score_chart.dart';
 
 void main() {
   setUpAll(() => initializeDateFormatting('pl_PL'));
+  testWidgets(
+    'weight history pages reach the oldest sample and reset on refresh',
+    (tester) async {
+      Future<void> render(int count) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: WeightLineChart(
+                  measurements: [
+                    for (var i = 0; i < count; i++)
+                      WeightEntry(
+                        date: DateTime.utc(2026, 1, i + 1),
+                        kg: 80,
+                        source: 'sample-$i.',
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await render(27);
+      await tester.tap(find.text('Starsze pomiary'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('sample-21.'), findsOneWidget);
+      expect(find.textContaining('sample-0.'), findsNothing);
+      for (var i = 0; i < 2; i++) {
+        final more = find.text('Starsze');
+        await tester.ensureVisible(more);
+        await tester.pumpAndSettle();
+        await tester.tap(more);
+        await tester.pumpAndSettle();
+      }
+      expect(find.textContaining('sample-0.'), findsOneWidget);
+      await render(11);
+      expect(find.textContaining('sample-5.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
   for (final kind in ['weight', 'score']) {
     testWidgets(
       '$kind same-day instants keep hour spacing and accessible times',

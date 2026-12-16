@@ -86,10 +86,13 @@ String generatePackage(Directory directory, {File? template}) {
   // Also bypasses legacy Flutter's unversioned bootstrap cache on an online-first
   // HTML navigation. Re-running generation replaces the same marker deterministically.
   final index = File('$root/index.html');
+  const preload =
+      '<link rel="preload" as="script" href="main.dart.js?fit-shell=';
   var html = index.readAsStringSync().replaceAll(
     RegExp(r'<meta name="fit-offline-shell" content="[a-f0-9]+">'),
     '',
   );
+  html = html.replaceAll(RegExp('${RegExp.escape(preload)}[a-f0-9]+">'), '');
   html = html.replaceAll(
     RegExp(r'src="flutter_bootstrap\.js(?:\?[^"]*)?"'),
     'src="flutter_bootstrap.js"',
@@ -118,7 +121,9 @@ String generatePackage(Directory directory, {File? template}) {
       .map((path) => path.split('/').map(Uri.encodeComponent).join('/'))
       .toList();
   final shellId = _hashJson(root, {'files': files, 'core': core});
-  final marker = '<meta name="fit-offline-shell" content="$shellId">';
+  final marker =
+      '<meta name="fit-offline-shell" content="$shellId">'
+      '$preload$shellId">';
   html = html.contains('</head>')
       ? html.replaceFirst('</head>', '$marker</head>')
       : '$marker$html';

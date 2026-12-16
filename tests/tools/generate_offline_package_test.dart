@@ -48,6 +48,12 @@ void main() {
     final shell = File('${directory.path}/index.html').readAsStringSync();
     check(shell.contains('name="fit-offline-shell"'), 'shell identity marker');
     check(shell.contains('?fit-shell='), 'legacy-safe bootstrap URL');
+    check(
+      shell.contains(
+        'rel="preload" as="script" href="main.dart.js?fit-shell=${manifest['shellId']}"',
+      ),
+      'preload must use the exact versioned loader URL',
+    );
     final files = (manifest['files'] as List).cast<Map<String, dynamic>>();
     final paths = files.map((file) => file['path']).toList();
     check(

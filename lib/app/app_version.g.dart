@@ -2,7 +2,7 @@
 // Source: pubspec.yaml; run dart tools/generate_app_version.dart.
 
 abstract final class AppVersion {
-  static const String name = '1.26.0';
-  static const String buildNumber = '46';
-  static const String full = '1.26.0+46';
+  static const String name = '1.27.0';
+  static const String buildNumber = '48';
+  static const String full = '1.27.0+48';
 }

@@ -82,6 +82,12 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    // Optional query accelerator, no change to stored rows or the v16 contract.
+    // Existing v16 clients (including the fallback) can use the same database.
+    beforeOpen: (_) => customStatement(
+      'CREATE INDEX IF NOT EXISTS sets_live_session ON sets_log(sesja_id) '
+      'WHERE deleted_at_utc IS NULL',
+    ),
     onCreate: (m) async {
       await m.createAll();
       await _indexOutbox();

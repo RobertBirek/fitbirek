@@ -28,13 +28,14 @@ class WeightLineChart extends StatelessWidget {
     final sorted = [...measurements]..sort((a, b) => a.data.compareTo(b.data));
     final axis = ChartTimeAxis(sorted.first.data, sorted.last.data);
 
-    final spots = <FlSpot>[
-      for (var i = 0; i < sorted.length; i++)
-        FlSpot(axis.x(sorted[i].data), sorted[i].wagaKg),
-    ];
-
-    final minY = sorted.map((m) => m.wagaKg).reduce((a, b) => a < b ? a : b);
-    final maxY = sorted.map((m) => m.wagaKg).reduce((a, b) => a > b ? a : b);
+    final spots = <FlSpot>[];
+    var minY = sorted.first.wagaKg;
+    var maxY = minY;
+    for (final m in sorted) {
+      if (m.wagaKg < minY) minY = m.wagaKg;
+      if (m.wagaKg > maxY) maxY = m.wagaKg;
+      spots.add(FlSpot(axis.x(m.data), m.wagaKg));
+    }
     // Margines 1kg powyżej/poniżej, żeby linia nie dotykała krawędzi wykresu.
     final chartMinY = (minY - 1).floorToDouble();
     final chartMaxY = (maxY + 1).ceilToDouble();
@@ -168,13 +169,61 @@ class WeightLineChart extends StatelessWidget {
         if (sorted.length > 5)
           ExpansionTile(
             title: const Text('Starsze pomiary'),
+            children: [_OlderWeights(sorted)],
+          ),
+      ],
+    );
+  }
+}
+
+class _OlderWeights extends StatefulWidget {
+  const _OlderWeights(this.sorted);
+  final List<WeightEntry> sorted;
+
+  @override
+  State<_OlderWeights> createState() => _OlderWeightsState();
+}
+
+class _OlderWeightsState extends State<_OlderWeights> {
+  static const _size = 10;
+  int _offset = 0;
+
+  @override
+  void didUpdateWidget(_OlderWeights oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.sorted.length != oldWidget.sorted.length ||
+        widget.sorted.last.date != oldWidget.sorted.last.date) {
+      _offset = 0;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = widget.sorted;
+    final end = rows.length - 5 - _offset;
+    return Column(
+      children: [
+        for (var i = end - 1; i >= 0 && i >= end - _size; i--)
+          ListTile(
+            title: Text(
+              '${Formatters.date(rows[i].data)} ${Formatters.time(rows[i].data)} • ${Formatters.weight(rows[i].wagaKg)} • ${rows[i].source ?? 'Pomiar ręczny'}',
+            ),
+          ),
+        if (rows.length > 5 + _size)
+          Wrap(
             children: [
-              for (final m in sorted.reversed.skip(5))
-                ListTile(
-                  title: Text(
-                    '${Formatters.date(m.data)} ${Formatters.time(m.data)} • ${Formatters.weight(m.wagaKg)} • ${m.source ?? 'Pomiar ręczny'}',
-                  ),
-                ),
+              TextButton(
+                onPressed: end > _size
+                    ? () => setState(() => _offset += _size)
+                    : null,
+                child: const Text('Starsze'),
+              ),
+              TextButton(
+                onPressed: _offset > 0
+                    ? () => setState(() => _offset -= _size)
+                    : null,
+                child: const Text('Nowsze'),
+              ),
             ],
           ),
       ],

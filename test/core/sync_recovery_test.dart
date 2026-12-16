@@ -231,6 +231,33 @@ void _accountTests() {
 
 void _migrationTests() {
   test(
+    'existing v16 history gains an indexed lookup without changing queued bytes',
+    () async {
+      final raw = sqlite.sqlite3.openInMemory();
+      final original = AppDatabase.forTesting(
+        NativeDatabase.opened(raw, closeUnderlyingOnClose: false),
+      );
+      await WorkoutRepository(original).startSession();
+      await original.customStatement('UPDATE sync_outbox SET attempted=1');
+      final queued = await original.select(original.syncOutbox).getSingle();
+      await original.close();
+      raw.execute('DROP INDEX IF EXISTS sets_live_session');
+      final reopened = AppDatabase.forTesting(NativeDatabase.opened(raw));
+      addTearDown(reopened.close);
+      expect(await reopened.select(reopened.syncOutbox).getSingle(), queued);
+      expect(raw.userVersion, 16);
+      final plan = raw.select(
+        'EXPLAIN QUERY PLAN SELECT * FROM sets_log WHERE sesja_id=? AND deleted_at_utc IS NULL',
+        [1],
+      );
+      expect(
+        plan.single['detail'],
+        contains('SEARCH sets_log USING INDEX sets_live_session'),
+      );
+    },
+  );
+
+  test(
     'v15 upgrade preserves attempted bytes and adds snapshot storage',
     () async {
       final raw = sqlite.sqlite3.openInMemory();

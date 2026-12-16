@@ -173,21 +173,24 @@ class _ScoreChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final axisColor = Theme.of(context).colorScheme.onSurfaceVariant;
     final axis = ChartTimeAxis(history.first.data, history.last.data);
-    final spots = <FlSpot>[
-      for (var i = 0; i < history.length; i++)
-        FlSpot(axis.x(history[i].data), history[i].wynik),
-    ];
-    final values = history.map((r) => r.wynik).toList()..sort();
-    final span = values.last - values.first;
+    var low = history.first.wynik;
+    var high = low;
+    final spots = <FlSpot>[];
+    for (final result in history) {
+      low = math.min(low, result.wynik);
+      high = math.max(high, result.wynik);
+      spots.add(FlSpot(axis.x(result.data), result.wynik));
+    }
+    final span = high - low;
     final padding = span > 0
         ? span * .15
-        : (values.first.abs() * .15).clamp(1.0, double.infinity);
+        : (low.abs() * .15).clamp(1.0, double.infinity);
     final interval = _rawAxisInterval(
       (span + padding * 2) / 4,
       wholeNumbers: typ.jednostka == 'powt',
     );
-    final minY = ((values.first - padding) / interval).floor() * interval;
-    final maxY = ((values.last + padding) / interval).ceil() * interval;
+    final minY = ((low - padding) / interval).floor() * interval;
+    final maxY = ((high + padding) / interval).ceil() * interval;
     final decimals = math.max(0, -(math.log(interval) / math.ln10).floor());
     final formatter = NumberFormat(
       '0${decimals == 0 ? '' : '.${'#' * decimals}'}',

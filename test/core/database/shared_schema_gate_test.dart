@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show MigrationStrategy, Value;
 import 'package:drift/native.dart';
 import 'package:drift/remote.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -235,4 +235,8 @@ class _FutureClient extends AppDatabase {
   _FutureClient(super.e) : super.forTesting();
   @override
   int get schemaVersion => 17;
+
+  // This synthetic v17 database has only user_version, no v16 tables.
+  @override
+  MigrationStrategy get migration => MigrationStrategy();
 }

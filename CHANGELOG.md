@@ -6,6 +6,14 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/), wersjonowanie 
 
 ---
 
+## [1.27.0+48] — w przygotowaniu
+
+- Historia treningów tworzy karty w miarę przewijania. Trendy pobierają
+  tylko potrzebne dane, a odczyt serii korzysta z indeksu `sets_live_session`.
+- Starsze pomiary wagi są dostępne po 10 na stronę. Wykresy nadal pokazują
+  cały zakres danych.
+- Web rozpoczyna pobieranie skryptu aplikacji podczas odczytu HTML.
+
 ## [1.26.0+46] — 2026-12-16
 
 ### Added

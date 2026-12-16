@@ -2,6 +2,11 @@
 
 ## Odpowiedzialność
 
+Od 1.27 zapytania aktywnych serii po `sesja_id` wykorzystują częściowy
+indeks `sets_live_session`. Powstaje przez `CREATE INDEX IF NOT EXISTS`
+przy otwarciu także istniejącej bazy Drift 16. Nie zmienia kolumn, formatu
+danych ani wersji schematu. Pomiar: `flutter test tests/tools/history_benchmark.dart`.
+
 Katalog ćwiczeń, planowanie, aktywna sesja, serie, podsumowanie i rekordy osobiste.
 
 ## Czytaj najpierw
