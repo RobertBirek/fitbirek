@@ -619,6 +619,19 @@ Evidence, image IDs, checksums and rollback: [deployment report](docs/web-push-d
 
 ### Existing production checks
 
+After a Web cutover, compare the public package with the files extracted from
+the **verified candidate image ID** (not from the live URL). Run once per release:
+
+```bash
+python3 deploy/ops/verify_web_package.py /path/to/extracted/nginx/html
+```
+
+The check reads all assets over HTTPS, including both `?fit-shell=` URLs,
+and compares them with the local files, manifest hashes and embedded worker
+manifest. Record the JSON result. A mismatch exits nonzero; investigate before
+proceeding. This is a release check, not a frequent uptime probe. Offline tests:
+`python3 -m unittest discover -s deploy/ops -p test_verify_web_package.py`.
+
 ```bash
 docker compose -f /docker/fit/compose.yaml -f /docker/fit/compose.push.yaml -f /docker/fit/compose.mentor.yaml ps -a
 curl -fsS https://fit.birek.online/api/health
