@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/keyboard_visibility.dart';
 import '../widgets/active_replacement_dialog.dart';
 import '../widgets/repeat_set_panel.dart';
 import '../widgets/session_recovery_panel.dart';
@@ -148,7 +149,7 @@ class _ActiveSessionPageState extends ConsumerState<ActiveSessionPage> {
                           ),
                   ),
                   Visibility(
-                    visible: MediaQuery.viewInsetsOf(context).bottom == 0,
+                    visible: !KeyboardVisibility.of(context),
                     maintainState: true,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(

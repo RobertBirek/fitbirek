@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:fitbirek_training/features/home/presentation/pages/main_shell.dart';
 import 'package:fitbirek_training/features/workout/providers/workout_providers.dart';
 import 'package:fitbirek_training/features/exercises/providers/filter_presets_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -343,21 +344,23 @@ Future<void> mount(
     initialLocation: '/today',
     routes: [
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) => Scaffold(
-          body: shell,
-          bottomNavigationBar: Wrap(
-            children: [
-              TextButton(
-                onPressed: () => shell.goBranch(0),
-                child: const Text('Dziś'),
+        builder: (context, state, shell) => runningWorkout
+            ? MainShell(currentIndex: 0, onTabSelected: (_) {}, child: shell)
+            : Scaffold(
+                body: shell,
+                bottomNavigationBar: Wrap(
+                  children: [
+                    TextButton(
+                      onPressed: () => shell.goBranch(0),
+                      child: const Text('Dziś'),
+                    ),
+                    TextButton(
+                      onPressed: () => shell.goBranch(1),
+                      child: const Text('Inna zakładka'),
+                    ),
+                  ],
+                ),
               ),
-              TextButton(
-                onPressed: () => shell.goBranch(1),
-                child: const Text('Inna zakładka'),
-              ),
-            ],
-          ),
-        ),
         branches: [
           StatefulShellBranch(
             routes: [
@@ -452,6 +455,18 @@ void main() {
       },
     );
   }
+  testWidgets('keyboard hides the resume action inside the navigation shell', (
+    tester,
+  ) async {
+    await mount(
+      tester,
+      ApiFake(),
+      VoiceFake(),
+      runningWorkout: true,
+      keyboardInset: 280,
+    );
+    expect(find.text('Wznów aktywny trening'), findsNothing);
+  });
   testWidgets(
     'lost paid chat response survives tab navigation and repeated Send without another POST',
     (tester) async {

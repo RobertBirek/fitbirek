@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/keyboard_visibility.dart';
 
 /// Główny shell aplikacji z BottomNavigationBar (5 zakładek).
 class MainShell extends StatelessWidget {
@@ -16,7 +17,10 @@ class MainShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: child,
+      body: KeyboardVisibility(
+        visible: MediaQuery.viewInsetsOf(context).bottom > 0,
+        child: child,
+      ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: currentIndex,
         onTap: onTabSelected,

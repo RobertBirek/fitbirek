@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../../../core/widgets/keyboard_visibility.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme.dart';
@@ -716,7 +717,7 @@ class _MentorPageState extends ConsumerState<MentorPage>
       ),
       bottomNavigationBar:
           ref.watch(activeWorkoutProvider.select((s) => s.isActive)) &&
-              MediaQuery.viewInsetsOf(context).bottom == 0
+              !KeyboardVisibility.of(context)
           ? SafeArea(
               top: false,
               minimum: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),

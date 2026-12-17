@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fitbirek_training/app/theme.dart';
+import 'package:fitbirek_training/features/home/presentation/pages/main_shell.dart';
 import 'package:fitbirek_training/core/widgets/rest_timer_screen.dart';
 import 'package:fitbirek_training/core/database/app_database.dart';
 import 'package:fitbirek_training/core/models/exercise.dart';
@@ -95,7 +96,11 @@ void main() {
               ).copyWith(textScaler: const TextScaler.linear(2)),
               child: child!,
             ),
-            home: const ActiveSessionPage(),
+            home: MainShell(
+              currentIndex: 2,
+              onTabSelected: (_) {},
+              child: const ActiveSessionPage(),
+            ),
           ),
         ),
       );
@@ -115,6 +120,7 @@ void main() {
       tester.view.viewInsets = const FakeViewPadding(bottom: 280);
       addTearDown(tester.view.resetViewInsets);
       await tester.pumpAndSettle();
+      expect(find.text('Zakończ'), findsNothing);
       for (final field in [('Ciężar (kg)', '12,5'), ('Powtórzenia', '8')]) {
         final input = find.widgetWithText(TextField, field.$1);
         await reveal(input);
