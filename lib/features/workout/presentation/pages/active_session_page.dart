@@ -1374,7 +1374,9 @@ class _ExerciseLogCardState extends ConsumerState<_ExerciseLogCard> {
               if (_usesWeight)
                 TextField(
                   controller: _weightController,
-                  keyboardType: TextInputType.number,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(labelText: 'Ciężar (kg)'),
                 ),
               if (_tracking == 'rounds' ||
@@ -1438,29 +1440,46 @@ class _ExerciseLogCardState extends ConsumerState<_ExerciseLogCard> {
                     : _startIsometricStopwatch,
               ),
             ] else ...[
-              Row(
-                children: [
-                  if (_usesWeight)
-                    Expanded(
-                      child: TextField(
-                        controller: _weightController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: 'Ciężar (kg)',
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final stacked =
+                      constraints.maxWidth < 280 ||
+                      MediaQuery.textScalerOf(context).scale(16) > 20;
+                  final width = stacked || !_usesWeight
+                      ? constraints.maxWidth
+                      : (constraints.maxWidth - 12) / 2;
+                  return Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      if (_usesWeight)
+                        SizedBox(
+                          width: width,
+                          child: TextField(
+                            controller: _weightController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                              labelText: 'Ciężar (kg)',
+                            ),
+                          ),
+                        ),
+                      SizedBox(
+                        width: width,
+                        child: TextField(
+                          controller: _repsController,
+                          keyboardType: TextInputType.number,
+                          textInputAction: TextInputAction.done,
+                          decoration: const InputDecoration(
+                            labelText: 'Powtórzenia',
+                          ),
                         ),
                       ),
-                    ),
-                  if (_usesWeight) const SizedBox(width: 12),
-                  Expanded(
-                    child: TextField(
-                      controller: _repsController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Powtórzenia',
-                      ),
-                    ),
-                  ),
-                ],
+                    ],
+                  );
+                },
               ),
               const SizedBox(height: 8),
               RpeSlider(

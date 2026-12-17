@@ -10,6 +10,9 @@ import 'package:fitbirek_training/core/database/app_database.dart';
 import 'package:fitbirek_training/core/models/fitness_test.dart';
 import 'package:fitbirek_training/core/widgets/primary_button.dart';
 import 'package:fitbirek_training/core/widgets/test_score_chart.dart';
+import 'package:fitbirek_training/core/widgets/weight_line_chart.dart';
+import 'package:fitbirek_training/core/widgets/rpe_slider.dart';
+import 'package:fitbirek_training/core/models/weight_entry.dart';
 
 double contrast(Color a, Color b) {
   final x = a.computeLuminance();
@@ -69,6 +72,72 @@ void main() {
   setUpAll(() => initializeDateFormatting('pl_PL'));
   for (final dark in [false, true]) {
     final theme = dark ? FitBirekTheme.dark : FitBirekTheme.light;
+    testWidgets('RPE speaks the actual scale and remains legible dark=$dark', (
+      tester,
+    ) async {
+      for (final value in [3, 6, 9]) {
+        await mount(tester, theme, RpeSlider(value: value, onChanged: (_) {}));
+        final label = tester.widget<Text>(find.text('$value/10'));
+        final chip = tester.widget<Container>(
+          find
+              .ancestor(
+                of: find.text('$value/10'),
+                matching: find.byType(Container),
+              )
+              .first,
+        );
+        final background = Color.alphaBlend(
+          (chip.decoration! as BoxDecoration).color!,
+          theme.scaffoldBackgroundColor,
+        );
+        expect(
+          contrast(label.style!.color!, background),
+          greaterThanOrEqualTo(4.5),
+        );
+        final semantics = tester
+            .getSemantics(find.byType(Slider))
+            .getSemanticsData();
+        expect(semantics.value, contains('$value na 10'));
+      }
+    });
+    testWidgets('weight axis contrast and non-overlapping dates dark=$dark', (
+      tester,
+    ) async {
+      await mount(
+        tester,
+        theme,
+        WeightLineChart(
+          measurements: [
+            for (var i = 1; i <= 21; i++)
+              WeightEntry(date: DateTime(2026, 10, i), kg: 110 + i / 10),
+          ],
+        ),
+        inCard: true,
+      );
+      await tester.pumpAndSettle();
+      final labels = find.textContaining('października');
+      expect(labels, findsWidgets);
+      final background = tester
+          .widget<Material>(
+            find
+                .descendant(
+                  of: find.byType(Card),
+                  matching: find.byType(Material),
+                )
+                .first,
+          )
+          .color!;
+      final rects = <Rect>[];
+      for (final text in tester.widgetList<Text>(labels)) {
+        final rect = tester.getRect(find.byWidget(text));
+        expect(rects.any(rect.overlaps), isFalse);
+        rects.add(rect);
+        expect(
+          contrast(text.style!.color!, background),
+          greaterThanOrEqualTo(4.5),
+        );
+      }
+    });
     test('text contrast theme dark=$dark', () {
       final style = theme.elevatedButtonTheme.style!;
       expect(

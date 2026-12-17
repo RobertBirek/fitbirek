@@ -8,6 +8,7 @@ import '../database/app_database.dart';
 import '../models/fitness_test.dart';
 import '../utils/formatters.dart';
 import '../utils/chart_time_axis.dart';
+import 'chart_date_range.dart';
 
 /// Wykres surowego wyniku testu sprawnościowego w jego jednostce,
 /// z możliwością przełączania typu testu przez ChoiceChip.
@@ -111,6 +112,14 @@ class _TestScoreChartState extends State<TestScoreChart> {
         else
           ExcludeSemantics(
             child: _ScoreChart(history: historia, typ: selected),
+          ),
+        if (historia.length > 1)
+          SizedBox(
+            width: double.infinity,
+            child: ChartDateRange(
+              historia.first.data.toLocal(),
+              historia.last.data.toLocal(),
+            ),
           ),
         const SizedBox(height: 16),
         Semantics(
@@ -254,21 +263,8 @@ class _ScoreChart extends StatelessWidget {
                     Text(label(value), style: axisStyle),
               ),
             ),
-            bottomTitles: AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 28,
-                interval: (axis.maxX / 4).clamp(1, double.infinity),
-                getTitlesWidget: (value, meta) {
-                  return Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text(
-                      Formatters.dayMonth(axis.date(value)),
-                      style: TextStyle(fontSize: 10, color: axisColor),
-                    ),
-                  );
-                },
-              ),
+            bottomTitles: const AxisTitles(
+              sideTitles: SideTitles(showTitles: false),
             ),
           ),
           lineTouchData: LineTouchData(

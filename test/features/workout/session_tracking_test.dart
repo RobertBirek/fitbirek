@@ -112,14 +112,41 @@ void main() {
       await reveal(left);
       await tester.tap(left);
       await tester.pumpAndSettle();
-      for (final field in [('Ciężar (kg)', '12'), ('Powtórzenia', '8')]) {
+      tester.view.viewInsets = const FakeViewPadding(bottom: 280);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pumpAndSettle();
+      for (final field in [('Ciężar (kg)', '12,5'), ('Powtórzenia', '8')]) {
         final input = find.widgetWithText(TextField, field.$1);
         await reveal(input);
+        if (field.$1 == 'Ciężar (kg)') {
+          expect(tester.widget<TextField>(input).keyboardType.decimal, isTrue);
+        }
         await tester.enterText(input, field.$2);
+        if (field.$1 == 'Ciężar (kg)') {
+          await tester.testTextInput.receiveAction(TextInputAction.next);
+          await tester.pumpAndSettle();
+          final reps = find.widgetWithText(TextField, 'Powtórzenia');
+          expect(
+            tester
+                .widget<EditableText>(
+                  find.descendant(
+                    of: reps,
+                    matching: find.byType(EditableText),
+                  ),
+                )
+                .focusNode
+                .hasFocus,
+            isTrue,
+          );
+        }
       }
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
       final slider = find.byType(Slider);
       await reveal(slider);
       final sliderSemantics = tester.getSemantics(slider).getSemanticsData();
+      expect(sliderSemantics.value, contains('na 10'));
       expect(sliderSemantics.hasAction(SemanticsAction.increase), isTrue);
       expect(sliderSemantics.hasAction(SemanticsAction.decrease), isTrue);
       await tester.tap(slider);
@@ -139,7 +166,7 @@ void main() {
       final rows = await tester.runAsync(() => db.workoutDao.getAllSets());
       expect(rows, hasLength(1));
       expect(rows!.single.powtorzenia, 8);
-      expect(rows.single.ciezarKg, 12);
+      expect(rows.single.ciezarKg, 12.5);
       expect(rows.single.side, 'left');
       expect(rows.single.rpe, rpe);
       await tester.pumpAndSettle();

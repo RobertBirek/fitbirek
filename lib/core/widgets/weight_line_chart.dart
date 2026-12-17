@@ -5,6 +5,7 @@ import '../../app/theme.dart';
 import '../models/weight_entry.dart';
 import '../utils/formatters.dart';
 import '../utils/chart_time_axis.dart';
+import 'chart_date_range.dart';
 
 /// Wykres liniowy wagi w czasie na podstawie historii pomiarów.
 ///
@@ -27,6 +28,7 @@ class WeightLineChart extends StatelessWidget {
     // Sortuj od najstarszego do najnowszego - wykres czyta się od lewej.
     final sorted = [...measurements]..sort((a, b) => a.data.compareTo(b.data));
     final axis = ChartTimeAxis(sorted.first.data, sorted.last.data);
+    final axisColor = Theme.of(context).colorScheme.onSurfaceVariant;
 
     final spots = <FlSpot>[];
     var minY = sorted.first.wagaKg;
@@ -78,34 +80,16 @@ class WeightLineChart extends StatelessWidget {
                     leftTitles: AxisTitles(
                       sideTitles: SideTitles(
                         showTitles: true,
-                        reservedSize: 40,
+                        reservedSize:
+                            MediaQuery.textScalerOf(context).scale(24) + 16,
                         getTitlesWidget: (value, meta) => Text(
                           value.toStringAsFixed(0),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey,
-                          ),
+                          style: TextStyle(fontSize: 11, color: axisColor),
                         ),
                       ),
                     ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 28,
-                        interval: (axis.maxX / 4).clamp(1, double.infinity),
-                        getTitlesWidget: (value, meta) {
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(
-                              Formatters.dayMonth(axis.date(value)),
-                              style: const TextStyle(
-                                fontSize: 10,
-                                color: Colors.grey,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
+                    bottomTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
                     ),
                   ),
                   lineTouchData: LineTouchData(
@@ -156,6 +140,11 @@ class WeightLineChart extends StatelessWidget {
                 ),
               ),
             ),
+          ),
+        if (sorted.length > 1)
+          SizedBox(
+            width: double.infinity,
+            child: ChartDateRange(sorted.first.data, sorted.last.data),
           ),
         const SizedBox(height: 16),
         Text('Historia wagi', style: Theme.of(context).textTheme.titleSmall),
@@ -244,7 +233,9 @@ class _NotEnoughDataPlaceholder extends StatelessWidget {
         child: Text(
           message,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.grey),
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ),
     );

@@ -39,7 +39,7 @@ class RpeSlider extends StatelessWidget {
               child: Text(
                 '$value/10',
                 style: TextStyle(
-                  color: color,
+                  color: Theme.of(context).colorScheme.onSurface,
                   fontWeight: FontWeight.w700,
                   fontSize: 16,
                 ),
@@ -57,6 +57,7 @@ class RpeSlider extends StatelessWidget {
             max: 10,
             divisions: 9,
             label: value.toString(),
+            semanticFormatterCallback: (v) => 'RPE: ${v.round()} na 10',
             onChanged: (v) => onChanged(v.round()),
           ),
         ),

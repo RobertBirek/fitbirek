@@ -109,6 +109,24 @@ void checkItems(WidgetTester tester, Color surface, int selected) {
 void main() {
   for (final dark in [false, true]) {
     final theme = dark ? FitBirekTheme.dark : FitBirekTheme.light;
+    testWidgets('phone tabs are labeled and tappable dark=$dark', (
+      tester,
+    ) async {
+      await mount(tester, theme, 320, 2, 0);
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(iOSTapTargetGuideline));
+      for (final (index, label) in labels.indexed) {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<BottomNavigationBar>(find.byType(BottomNavigationBar))
+              .currentIndex,
+          index,
+        );
+      }
+    });
     for (final width in [320.0, 1280.0]) {
       for (final scale in [1.0, 2.0]) {
         for (var selected = 0; selected < 5; selected++) {
