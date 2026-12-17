@@ -6,6 +6,13 @@ Format oparty na [Keep a Changelog](https://keepachangelog.com/), wersjonowanie 
 
 ---
 
+## [1.28.0] — 2026-12-17
+
+- Na ekranie Dziś można od razu wrócić do aktywnego treningu. Dodawanie ćwiczeń i zakończenie sesji są dostępne u dołu ekranu.
+- Na telefonie nazwy ćwiczeń mają więcej miejsca. Łatwiej wpisać ułamkowy ciężar i przejść do powtórzeń.
+- Poprawiono kontrast RPE, opisy dla czytników ekranu i czytelność dat na wykresach.
+- Ustawienia i nowe wpisy w historii zmian pokazują wersję bez numeru kompilacji.
+
 ## [1.27.0+48] — 2026-12-16
 
 - Historia treningów tworzy karty w miarę przewijania. Trendy pobierają

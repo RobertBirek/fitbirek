@@ -155,6 +155,10 @@ void main() {
       expect(find.text('$rpe/10'), findsOneWidget);
       final save = find.widgetWithText(ElevatedButton, 'Seria wykonana (0)');
       await reveal(save);
+      for (final action in [find.text('Zakończ'), find.byIcon(Icons.add)]) {
+        expect(action.hitTestable(), findsOneWidget);
+        expect(tester.getCenter(action).dy, greaterThan(520));
+      }
       final viewport = tester.getRect(find.byType(ListView));
       expect(tester.getRect(save).top, greaterThanOrEqualTo(viewport.top));
       expect(tester.getRect(save).bottom, lessThanOrEqualTo(viewport.bottom));

@@ -8,6 +8,7 @@ import 'package:fitbirek_training/features/exercises/domain/exercise_catalog_met
 import 'package:fitbirek_training/features/exercises/presentation/pages/exercises_list_page.dart';
 import 'package:fitbirek_training/features/exercises/presentation/pages/exercise_detail_page.dart';
 import 'package:fitbirek_training/features/exercises/providers/exercises_providers.dart';
+import 'package:fitbirek_training/features/exercises/providers/filter_presets_providers.dart';
 import 'package:fitbirek_training/features/workout/providers/session_recovery_provider.dart';
 import 'catalog_filter_test.dart' show metadata, exercise;
 
@@ -48,6 +49,29 @@ void main() {
     await tester.pump();
     return container;
   }
+
+  testWidgets('phone catalog gives exercise titles the full row', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await mount(
+      tester,
+      overrides: [
+        filterPresetsAccountProvider.overrideWith((ref) => Stream.value(null)),
+      ],
+    );
+    await tester.pumpAndSettle();
+    final title = find.text('Płynące dłonie');
+    await tester.ensureVisible(title);
+    expect(tester.getSize(title).width, greaterThan(220));
+    expect(
+      tester.getRect(find.byTooltip('Dodaj do ulubionych').first).top,
+      greaterThanOrEqualTo(tester.getRect(title).bottom),
+    );
+  });
 
   testWidgets(
     'sheet filters LIVE, exposes counts, expands OR, and resets visible search',

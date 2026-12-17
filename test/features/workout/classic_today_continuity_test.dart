@@ -158,6 +158,7 @@ void main() {
       });
       await tester.pumpAndSettle();
       expect(find.text('Kontynuuj trening'), findsOneWidget);
+      expect(find.text('Trening w toku'), findsOneWidget);
       await tester.tap(find.text('Kontynuuj trening'));
       await tester.pumpAndSettle();
       expect(find.text('Session route'), findsOneWidget);

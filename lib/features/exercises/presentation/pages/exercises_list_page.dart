@@ -230,68 +230,83 @@ class _ExercisesListPageState extends ConsumerState<ExercisesListPage> {
                                         const SizedBox(height: 10),
                                     itemBuilder: (context, index) {
                                       final ex = exercises[index];
-                                      return Card(
-                                        child: ListTile(
-                                          title: Text(
-                                            ex.nazwaPl,
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w600,
+                                      final stacked =
+                                          MediaQuery.sizeOf(context).width <
+                                              420 ||
+                                          MediaQuery.textScalerOf(
+                                                context,
+                                              ).scale(16) >
+                                              20;
+                                      final actions = Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            tooltip: ex.ulubione
+                                                ? 'Usuń z ulubionych'
+                                                : 'Dodaj do ulubionych',
+                                            icon: Icon(
+                                              ex.ulubione
+                                                  ? Icons.star
+                                                  : Icons.star_border,
+                                              color: ex.ulubione
+                                                  ? FitBirekColors.accent
+                                                  : Theme.of(context)
+                                                        .colorScheme
+                                                        .onSurfaceVariant,
                                             ),
-                                          ),
-                                          subtitle: Text(
-                                            '${ex.partiaGlowna} • ${ex.poziom}',
-                                          ),
-                                          trailing: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              IconButton(
-                                                tooltip: ex.ulubione
-                                                    ? 'Usuń z ulubionych'
-                                                    : 'Dodaj do ulubionych',
-                                                icon: Icon(
-                                                  ex.ulubione
-                                                      ? Icons.star
-                                                      : Icons.star_border,
-                                                  color: ex.ulubione
-                                                      ? FitBirekColors.accent
-                                                      : Colors.grey,
+                                            onPressed: () => ref
+                                                .read(
+                                                  exercisesRepositoryProvider,
+                                                )
+                                                .toggleFavorite(
+                                                  ex.id,
+                                                  !ex.ulubione,
                                                 ),
-                                                onPressed: () => ref
-                                                    .read(
-                                                      exercisesRepositoryProvider,
-                                                    )
-                                                    .toggleFavorite(
-                                                      ex.id,
-                                                      !ex.ulubione,
-                                                    ),
-                                              ),
-                                              PopupMenuButton<String>(
-                                                tooltip:
-                                                    'Więcej opcji ćwiczenia',
-                                                onSelected: (_) => context.push(
-                                                  Uri(
-                                                    path: '/progress/run-test',
-                                                    queryParameters: {
-                                                      'exerciseId': ex.id,
-                                                    },
-                                                  ).toString(),
+                                          ),
+                                          PopupMenuButton<String>(
+                                            tooltip: 'Więcej opcji ćwiczenia',
+                                            onSelected: (_) => context.push(
+                                              Uri(
+                                                path: '/progress/run-test',
+                                                queryParameters: {
+                                                  'exerciseId': ex.id,
+                                                },
+                                              ).toString(),
+                                            ),
+                                            itemBuilder: (_) => const [
+                                              PopupMenuItem(
+                                                value: 'fitness',
+                                                height: 48,
+                                                child: Text(
+                                                  'Test sprawnościowy',
                                                 ),
-                                                itemBuilder: (_) => const [
-                                                  PopupMenuItem(
-                                                    value: 'fitness',
-                                                    height: 48,
-                                                    child: Text(
-                                                      'Test sprawnościowy',
-                                                    ),
-                                                  ),
-                                                ],
                                               ),
                                             ],
                                           ),
-                                          onTap: () => context.push(
-                                            '/exercises/${ex.id}',
+                                        ],
+                                      );
+                                      final tile = ListTile(
+                                        title: Text(
+                                          ex.nazwaPl,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w600,
                                           ),
                                         ),
+                                        subtitle: Text(
+                                          '${ex.partiaGlowna} • ${ex.poziom}',
+                                        ),
+                                        trailing: stacked ? null : actions,
+                                        onTap: () =>
+                                            context.push('/exercises/${ex.id}'),
+                                      );
+                                      return Card(
+                                        child: stacked
+                                            ? Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.end,
+                                                children: [tile, actions],
+                                              )
+                                            : tile,
                                       );
                                     },
                                   ),

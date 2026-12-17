@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('UI version matches the full pubspec version including build', () {
+  test('backup metadata matches the full pubspec version including build', () {
     final version = RegExp(
       r'^version: (\S+)$',
       multiLine: true,
@@ -17,7 +17,7 @@ void main() {
     expect('${AppVersion.name}+${AppVersion.buildNumber}', version);
   });
 
-  testWidgets('settings info tile separates version and build from pubspec', (
+  testWidgets('settings show the release without build metadata', (
     tester,
   ) async {
     final version = RegExp(
@@ -30,7 +30,7 @@ void main() {
     );
     expect(
       find.text(
-        '${AppConstants.appName}\nWersja ${parts[0]} · build ${parts[1]}\nAutor: ${AppConstants.author}',
+        '${AppConstants.appName}\nWersja ${parts.first}\nAutor: ${AppConstants.author}',
       ),
       findsOneWidget,
     );

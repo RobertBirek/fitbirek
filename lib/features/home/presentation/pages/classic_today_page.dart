@@ -59,11 +59,23 @@ class _ClassicTodayPageState extends ConsumerState<ClassicTodayPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Gotowy na trening?'),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        continueSession
+                            ? 'Trening w toku'
+                            : recovery.hasError
+                            ? 'Nie udało się sprawdzić ostatniego treningu'
+                            : 'Gotowy na trening?',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
                     const SizedBox(height: 12),
                     PrimaryButton(
                       label: continueSession
                           ? 'Kontynuuj trening'
+                          : recovery.hasError
+                          ? 'Sprawdź trening'
                           : 'Rozpocznij trening',
                       icon: Icons.play_arrow,
                       isLoading: _opening || (!active && recovery.isLoading),
@@ -103,11 +115,15 @@ class _ClassicTodayPageState extends ConsumerState<ClassicTodayPage> {
                                     ref.read(activeWorkoutProvider).isActive) {
                                   context.go('/workout/session');
                                 }
-                              } catch (e) {
+                              } catch (_) {
                                 if (context.mounted && guard()) {
-                                  ScaffoldMessenger.of(
-                                    context,
-                                  ).showSnackBar(SnackBar(content: Text('$e')));
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text(
+                                        'Nie udało się przygotować treningu. Spróbuj ponownie.',
+                                      ),
+                                    ),
+                                  );
                                 }
                               } finally {
                                 if (mounted) {

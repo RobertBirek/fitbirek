@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:fitbirek_training/features/workout/providers/workout_providers.dart';
 import 'package:fitbirek_training/features/exercises/providers/filter_presets_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -315,11 +316,18 @@ class VoiceFake implements MentorVoice {
   }
 }
 
+class _RunningWorkout extends ActiveWorkoutNotifier {
+  _RunningWorkout(super.ref) {
+    state = const ActiveWorkoutState(isActive: true);
+  }
+}
+
 Future<void> mount(
   WidgetTester tester,
   ApiFake api,
   VoiceFake voice, {
   bool enabled = true,
+  bool runningWorkout = false,
   AuthFake? auth,
   ActionsFake? actions,
   MentorSettings? configuredSettings,
@@ -367,6 +375,10 @@ Future<void> mount(
         ],
       ),
       GoRoute(
+        path: '/workout/session',
+        builder: (_, _) => const Scaffold(body: Text('Aktywny trening')),
+      ),
+      GoRoute(
         path: '/today/classic',
         builder: (_, _) => const Scaffold(body: Text('Klasyczny panel')),
       ),
@@ -381,6 +393,8 @@ Future<void> mount(
     ProviderScope(
       overrides: [
         // Conversation-only fixture: no bound local training database.
+        if (runningWorkout)
+          activeWorkoutProvider.overrideWith(_RunningWorkout.new),
         filterPresetsAccountProvider.overrideWith((ref) => Stream.value(null)),
         authStateProvider.overrideWith((ref) => auth ?? AuthFake()),
         mentorApiProvider.overrideWith((ref) {
@@ -417,6 +431,27 @@ Future<void> mount(
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  for (final enabled in [false, true]) {
+    testWidgets(
+      'phone resumes workout without expanding the plan enabled=$enabled',
+      (tester) async {
+        await mount(
+          tester,
+          ApiFake(),
+          VoiceFake(),
+          enabled: enabled,
+          runningWorkout: true,
+          size: const Size(320, 640),
+          textScale: 2,
+        );
+        final resume = find.text('Wznów aktywny trening');
+        expect(resume.hitTestable(), findsOneWidget);
+        await tester.tap(resume);
+        await tester.pumpAndSettle();
+        expect(find.text('Aktywny trening'), findsOneWidget);
+      },
+    );
+  }
   testWidgets(
     'lost paid chat response survives tab navigation and repeated Send without another POST',
     (tester) async {
@@ -453,8 +488,10 @@ void main() {
       expect(api.speechCalls, 2);
       expect(api.voiceRequestIds.toSet().length, 2);
       expect(find.text('Odtwórz'), findsOneWidget);
+      expect(find.byTooltip('Stop').hitTestable(), findsOneWidget);
       await tester.tap(find.byTooltip('Stop'));
       await tester.pumpAndSettle();
+      expect(find.text('Odtwórz'), findsNothing);
     },
   );
   testWidgets('narrow viewport leaves conversation composer accessible', (

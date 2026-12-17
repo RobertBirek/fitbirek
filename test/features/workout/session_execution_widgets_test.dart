@@ -367,6 +367,10 @@ void main() {
       await tester.tap(find.text('Zakończ'));
       await settleDatabase(tester);
       expect(find.textContaining('Pozostałe serie celu: 2'), findsOneWidget);
+      expect(
+        find.textContaining('Zapisane serie zostaną w historii.'),
+        findsOneWidget,
+      );
       expect(find.textContaining('wyniki timera'), findsOneWidget);
       await tester.enterText(
         find.widgetWithText(TextField, 'Krótka notatka (opcjonalna)'),

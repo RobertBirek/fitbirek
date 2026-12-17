@@ -197,7 +197,7 @@ class AppInfoTile extends StatelessWidget {
     leading: Icon(Icons.info_outline),
     title: Text('O aplikacji'),
     subtitle: Text(
-      '${AppConstants.appName}\nWersja ${AppVersion.name} · build ${AppVersion.buildNumber}\nAutor: ${AppConstants.author}',
+      '${AppConstants.appName}\nWersja ${AppVersion.name}\nAutor: ${AppConstants.author}',
     ),
   );
 }

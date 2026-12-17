@@ -454,16 +454,17 @@ class _MentorPageState extends ConsumerState<MentorPage>
       }
     } on MentorException catch (e) {
       if (mounted && generation == _voiceGeneration) {
-        _notice(
-          'Wynik głosu jest niedostępny. Ponowienie nie tworzy nowej płatnej operacji.',
-        );
-        if (const {
-              'result_unavailable',
-              'operation_failed',
-              'operation_cancelled',
-              'operation_conflict',
-            }.contains(e.code) &&
-            await _confirmRegeneration() &&
+        final needsConfirmation = const {
+          'result_unavailable',
+          'operation_failed',
+          'operation_cancelled',
+          'operation_conflict',
+        }.contains(e.code);
+        if (!needsConfirmation) {
+          _notice(
+            'Wynik głosu jest niedostępny. Ponowienie nie tworzy nowej płatnej operacji.',
+          );
+        } else if (await _confirmRegeneration() &&
             mounted &&
             generation == _voiceGeneration) {
           setState(() => _voiceBusy = false);
@@ -713,6 +714,22 @@ class _MentorPageState extends ConsumerState<MentorPage>
           ),
         ],
       ),
+      bottomNavigationBar:
+          ref.watch(activeWorkoutProvider.select((s) => s.isActive)) &&
+              MediaQuery.viewInsetsOf(context).bottom == 0
+          ? SafeArea(
+              top: false,
+              minimum: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: FilledButton.icon(
+                onPressed: () => context.go('/workout/session'),
+                icon: const Icon(Icons.play_arrow),
+                label: const Text(
+                  'Wznów aktywny trening',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            )
+          : null,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -1080,11 +1097,6 @@ class _MentorPageState extends ConsumerState<MentorPage>
         onPressed: () => context.go('/today/classic'),
         child: const Text('Klasyczny trening (offline)'),
       ),
-      if (ref.watch(activeWorkoutProvider).isActive)
-        TextButton(
-          onPressed: () => context.go('/workout/session'),
-          child: const Text('Wznów aktywny trening'),
-        ),
       const Text(
         'Spokojnie, konkretnie i bez oceniania. Zanim zapiszę trening lub serię, zawsze poproszę o potwierdzenie.',
       ),

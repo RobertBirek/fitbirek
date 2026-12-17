@@ -84,7 +84,7 @@ class _SessionFinishButtonState extends ConsumerState<SessionFinishButton> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      '${progress.label}\nPozostałe serie celu: ${progress.remaining}. Możesz świadomie zakończyć częściowe wykonanie. Niezapisane formularze i wyniki timera zostaną odrzucone; nie staną się seriami.',
+                      '${progress.label}\nPozostałe serie celu: ${progress.remaining}.\n\nZapisane serie zostaną w historii. Utracisz niezapisane dane z formularza i wyniki timera.',
                     ),
                     TextField(
                       onChanged: (value) => note = value,
@@ -149,10 +149,16 @@ class _SessionFinishButtonState extends ConsumerState<SessionFinishButton> {
         context.go('/workout/summary/${shown.sessionId}');
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('$e')));
+      if (mounted && authority.epoch == epoch) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              e is SessionConflict
+                  ? e.message
+                  : 'Nie udało się zakończyć treningu. Sprawdź zapisane serie i spróbuj ponownie.',
+            ),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => busy = false);

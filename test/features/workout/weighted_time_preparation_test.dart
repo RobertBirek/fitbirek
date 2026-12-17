@@ -83,6 +83,8 @@ Future<void> saveTime(WidgetTester tester) async {
   await tester.enterText(find.widgetWithText(TextField, 'Czas (s)'), '20');
   final save = find.text('Zapisz czas (0)');
   await tester.ensureVisible(save);
+  await tester.pumpAndSettle();
+  expect(save.hitTestable(), findsOneWidget);
   await tester.runAsync(() async {
     await tester.tap(save);
     await Future<void>.delayed(const Duration(milliseconds: 150));

@@ -77,8 +77,6 @@ class _ActiveSessionPageState extends ConsumerState<ActiveSessionPage> {
         actions: [
           if (active.sessionId != null)
             SessionDeleteButton(sessionId: active.sessionId!, compact: true),
-          if (active.isActive || active.selectedExercises.isNotEmpty)
-            const SessionFinishButton(),
         ],
       ),
       body: SafeArea(
@@ -97,15 +95,6 @@ class _ActiveSessionPageState extends ConsumerState<ActiveSessionPage> {
                         ),
                       ),
                     ),
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: PrimaryButton(
-                      label: 'Dodaj ćwiczenie z bazy',
-                      icon: Icons.add,
-                      outlined: true,
-                      onPressed: () => context.push('/exercises'),
-                    ),
-                  ),
                   Expanded(
                     child: active.repeat != null
                         ? RepeatSetPanel(
@@ -157,6 +146,38 @@ class _ActiveSessionPageState extends ConsumerState<ActiveSessionPage> {
                                 ),
                             ],
                           ),
+                  ),
+                  Visibility(
+                    visible: MediaQuery.viewInsetsOf(context).bottom == 0,
+                    maintainState: true,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => context.push('/exercises'),
+                              icon: const Icon(Icons.add),
+                              label: Text(
+                                MediaQuery.sizeOf(context).width < 420 ||
+                                        MediaQuery.textScalerOf(
+                                              context,
+                                            ).scale(14) >
+                                            18
+                                    ? 'Dodaj'
+                                    : 'Dodaj ćwiczenie z bazy',
+                                semanticsLabel: 'Dodaj ćwiczenie z bazy',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          const Flexible(child: SessionFinishButton()),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
